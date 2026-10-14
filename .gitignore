@@ -1,0 +1,21 @@
+# Rust build output
+/server/target/
+
+# Private database and SQLite files
+/storage/
+/server/*.db
+*.sqlite3
+*.sqlite
+*.db-wal
+*.db-shm
+
+# Local backups
+/backups/
+
+# Secrets and local environment files
+.env
+.env.*
+!.env.example
+
+# Editor and OS files
+.DS_Store
