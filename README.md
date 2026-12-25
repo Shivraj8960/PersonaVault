@@ -1,0 +1,134 @@
+# PERSONA Vault
+
+PERSONA Vault is a self-hosted personal information vault foundation. The current
+implementation provides account registration and sign-in, server-side sessions,
+password-wrapped account-key persistence, session-bound vault unlock/lock, password
+change, recovery-key password reset and rotation, encrypted profile CRUD, a
+private encrypted-payload dashboard/search, encrypted portable profile
+backup/import, separate offline administrative SQLite backup/restore, and a local
+SQLite database. Recovery can restore password unlock for legacy recovery-only
+accounts.
+
+The default development listener is `127.0.0.1:8001`. Do not expose this service to
+an untrusted network until the remaining production-readiness work is complete.
+
+## Requirements
+
+- Rust toolchain with Cargo
+- Node.js with `node:sqlite` (frontend verification; tested on Node 24)
+- Google Chrome (isolated mocked and real-backend browser tests)
+
+## Run locally
+
+```sh
+cd server
+cargo run
+```
+
+Open <http://127.0.0.1:8001>. By default, SQLite is created at
+`storage/persona.db`; the database directory and file are created with private
+permissions on Unix-like systems. Existing databases are migrated automatically
+at application startup. Do not point development or tests at a production database.
+
+Configuration is read from environment variables; `.env` files are not loaded
+automatically. See [Configuration](docs/CONFIGURATION.md) and the sanitized
+[`.env.example`](.env.example).
+
+## Current security properties
+
+- Passwords use bounded Argon2id hashing; new registrations require 15–128 Unicode
+  code points (maximum 1,024 UTF-8 bytes), while shorter existing passwords remain
+  login-compatible.
+- Session cookies are HttpOnly and SameSite=Strict; only SHA-256 session-token
+  digests are stored in SQLite. Login rotates a presented session and logout
+  revokes it.
+- Process-local login and registration attempt limits help reduce credential abuse.
+- Registration creates a versioned ChaCha20-Poly1305 recovery envelope and returns
+  a one-time recovery key. The browser displays it in memory and warns before
+  navigation until the user acknowledges saving it.
+- Registration also stores a PVPK password envelope for the same random DEK.
+  Authentication does not unlock the vault; unlock is explicit and its DEK remains
+  in a zeroizing process-local session store. Password change rewraps that DEK and
+  revokes sessions without changing the recovery envelope.
+- SQLite foreign keys, WAL mode, a bounded pool, and a busy timeout are configured.
+- **Forgot password?** recovers the original DEK using the saved recovery key and
+  revokes account sessions. **Account security** can issue a replacement key after
+  fresh password verification. See [Account recovery](docs/ACCOUNT_RECOVERY.md)
+  for legacy migration, lost responses, and the limits of key rotation.
+- Profile records and normalized photographs are encrypted at rest with the
+  unlocked account DEK. Every profile operation requires an authenticated,
+  owner-bound session with the vault unlocked. See
+  [Profile management](docs/PROFILE_MANAGEMENT.md) and the
+  [profile data model](docs/PROFILE_DATA_MODEL.md).
+- Portable profile backups use an independent passphrase and re-encrypt imported
+  profiles for the destination vault. Administrative database backups use a
+  separate explicit offline tool and never overwrite the configured database.
+  See [Backup and recovery](docs/BACKUP_RECOVERY.md).
+- Dashboard organization and private search reuse encrypted category, tag,
+  favorite, contact, professional, and timestamp fields. Search sends terms in a
+  CSRF-protected POST body, not a URL, and uses bounded explicit continuation
+  without a plaintext index. See [Dashboard](docs/DASHBOARD.md) and
+  [Private search](docs/PRIVATE_SEARCH.md).
+- API errors are structured and avoid returning internal error details.
+- The browser client uses same-origin requests and does not place passwords,
+  session tokens, or recovery keys in Web Storage.
+
+These properties do **not** mean the application provides end-to-end encryption or
+zero-knowledge storage: the server unwraps DEKs during vault unlock and recovery.
+See [Security](docs/SECURITY.md),
+[Authentication](docs/AUTHENTICATION.md), [Cryptography](docs/CRYPTOGRAPHY.md), and
+[Key management](docs/KEY_MANAGEMENT.md) for details.
+
+## Checks
+
+From `server/`:
+
+```sh
+cargo fmt --all -- --check
+cargo check --all-targets
+cargo test --all-targets
+cargo clippy --all-targets -- -D warnings
+cargo audit
+```
+
+From the repository root:
+
+```sh
+node --check frontend/config.js
+node --check frontend/api.js
+node --check frontend/profiles.js
+node --check frontend/backups.js
+node --check frontend/app.js
+node --test frontend/tests/*.test.cjs
+node frontend/tests/browser-smoke.mjs
+node frontend/tests/backend-browser-integration.mjs
+node frontend/tests/private-search-benchmark.mjs
+git diff --check
+```
+
+Foundation tests use isolated synthetic SQLite databases. They do not use the
+default `storage/persona.db` path.
+
+## Project documentation
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Security](docs/SECURITY.md)
+- [Development](docs/DEVELOPMENT.md)
+- [Configuration](docs/CONFIGURATION.md)
+- [Roadmap](docs/ROADMAP.md)
+- [Progress](docs/PROGRESS.md)
+- [Task 1 implementation report](docs/TASK_01_IMPLEMENTATION_REPORT.md)
+- [Task 2 implementation report](docs/TASK_02_IMPLEMENTATION_REPORT.md)
+- [Task 3 implementation report](docs/TASK_03_IMPLEMENTATION_REPORT.md)
+- [Task 3.1 completion report](docs/TASK_03_1_COMPLETION_REPORT.md)
+- [Task 4 implementation and release verification](docs/TASK_04_IMPLEMENTATION_REPORT.md)
+- [Profile management](docs/PROFILE_MANAGEMENT.md)
+- [Backup and recovery](docs/BACKUP_RECOVERY.md)
+- [Profile data model](docs/PROFILE_DATA_MODEL.md)
+- [Dashboard](docs/DASHBOARD.md)
+- [Private search](docs/PRIVATE_SEARCH.md)
+- [Task 5 implementation and release verification](docs/TASK_05_IMPLEMENTATION_REPORT.md)
+- [Task 6 implementation and verification](docs/TASK_06_IMPLEMENTATION_REPORT.md)
+- [Task 7 implementation and verification](docs/TASK_07_IMPLEMENTATION_REPORT.md)
+- [Threat model](docs/THREAT_MODEL.md)
+- [Task 8 implementation report](docs/TASK_08_IMPLEMENTATION_REPORT.md)

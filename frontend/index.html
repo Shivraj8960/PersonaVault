@@ -1,0 +1,666 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <meta name="theme-color" content="#f6f7f8">
+    <title>PERSONA Vault</title>
+    <link rel="stylesheet" href="/static/styles.css">
+    <script src="/static/config.js" defer></script>
+    <script src="/static/api.js" defer></script>
+    <script src="/static/profiles.js" defer></script>
+    <script src="/static/sharing.js" defer></script>
+    <script src="/static/backups.js" defer></script>
+    <script src="/static/app.js" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="PERSONA Vault home">
+        <span class="brand-mark" aria-hidden="true">P</span>
+        <span>PERSONA <strong>Vault</strong></span>
+      </a>
+      <span class="local-indicator"><span aria-hidden="true"></span> Self-hosted</span>
+    </header>
+
+    <main class="page-shell">
+      <section class="intro" aria-labelledby="page-title">
+        <p class="eyebrow">Your information, under your control</p>
+        <h1 id="page-title">A private place for what matters.</h1>
+        <p class="intro-copy">Sign in to your vault or create an account on this server.</p>
+      </section>
+
+      <section id="auth-view" class="card" aria-label="Account access">
+        <div class="auth-tabs" role="tablist" aria-label="Account actions">
+          <button id="show-login" class="tab is-active" type="button" role="tab"
+                  aria-selected="true" aria-controls="login-panel">Sign in</button>
+          <button id="show-register" class="tab" type="button" role="tab"
+                  aria-selected="false" aria-controls="register-panel">Create account</button>
+        </div>
+
+        <p id="status-message" class="status-message" role="status" aria-live="polite"
+           aria-atomic="true"></p>
+
+        <div id="login-panel" role="tabpanel" aria-labelledby="show-login">
+          <form id="login-form" method="post" class="form" autocomplete="on">
+            <div class="field">
+              <label for="login-username">Username</label>
+              <input id="login-username" name="username" type="text" required minlength="3"
+                     maxlength="32" pattern="[A-Za-z0-9_-]{3,32}" autocomplete="username">
+            </div>
+            <div class="field">
+              <label for="login-password">Password</label>
+              <input id="login-password" name="password" type="password" required
+                     maxlength="1024" autocomplete="current-password">
+            </div>
+            <button class="button button-primary" type="submit">Sign in</button>
+            <button id="forgot-password" class="button button-secondary" type="button">Forgot password?</button>
+          </form>
+        </div>
+
+        <section id="reset-panel" aria-labelledby="reset-title" hidden>
+          <h2 id="reset-title">Recover your account</h2>
+          <p>Use the key you saved for this account. A successful reset signs out every session.</p>
+          <form id="reset-form" method="post" class="form" autocomplete="off">
+            <div class="field">
+              <label for="reset-username">Username</label>
+              <input id="reset-username" required minlength="3" maxlength="32"
+                     pattern="[A-Za-z0-9_\-]{3,32}" autocomplete="off" autocapitalize="none">
+            </div>
+            <div class="field">
+              <label for="reset-key">Recovery key (64 hexadecimal characters)</label>
+              <input id="reset-key" type="password" required minlength="64" maxlength="64"
+                     pattern="[0-9A-Fa-f]{64}" autocomplete="off" spellcheck="false" autocapitalize="none">
+            </div>
+            <div class="field">
+              <label for="reset-password">New password (15–128 characters)</label>
+              <input id="reset-password" type="password" required minlength="15" maxlength="256" autocomplete="new-password">
+            </div>
+            <div class="field">
+              <label for="reset-confirm">Confirm new password</label>
+              <input id="reset-confirm" type="password" required minlength="15" maxlength="256" autocomplete="new-password">
+            </div>
+            <label><input type="checkbox" id="reset-visible"> Show new passwords</label>
+            <button class="button button-primary" type="submit">Reset password</button>
+            <button id="cancel-reset" class="button button-secondary" type="button">Return to sign in</button>
+          </form>
+        </section>
+
+        <div id="register-panel" role="tabpanel" aria-labelledby="show-register" hidden>
+          <form id="register-form" method="post" class="form" autocomplete="on">
+            <div class="field">
+              <label for="register-username">Username</label>
+              <input id="register-username" name="username" type="text" required minlength="3"
+                     maxlength="32" pattern="[A-Za-z0-9_-]{3,32}" autocomplete="username"
+                     aria-describedby="username-help">
+              <small id="username-help">3–32 characters: letters, numbers, underscores, or hyphens.</small>
+            </div>
+            <div class="field">
+              <label for="register-password">Password</label>
+              <input id="register-password" name="password" type="password" required
+                     minlength="15" maxlength="256" autocomplete="new-password"
+                     aria-describedby="password-help">
+              <small id="password-help">Use 15–128 characters (up to 1,024 UTF-8 bytes). Long passphrases are welcome; no character mix is required.</small>
+            </div>
+            <button class="button button-primary" type="submit">Create account</button>
+          </form>
+        </div>
+
+      </section>
+
+        <section id="recovery-panel" class="recovery-panel" aria-labelledby="recovery-title" hidden>
+          <div class="warning-mark" aria-hidden="true">!</div>
+          <h2 id="recovery-title">Save your recovery key now</h2>
+          <p>This key is shown only once. Anyone with it may recover your account key.
+             Store it somewhere private and separate from your password.</p>
+          <p id="delivery-notice" role="status"></p>
+          <p class="recovery-key-wrap"><code id="recovery-key" class="recovery-key"></code></p>
+          <div class="recovery-actions">
+            <button id="copy-recovery-key" class="button button-secondary" type="button">Copy key</button>
+            <button id="acknowledge-recovery-key" class="button button-primary" type="button">
+              I saved my key
+            </button>
+          </div>
+          <p id="recovery-copy-status" class="small-status" aria-live="polite"></p>
+        </section>
+
+      <section id="dashboard-view" class="card dashboard" aria-labelledby="dashboard-title" hidden>
+        <p class="eyebrow">Signed in</p>
+        <h2 id="dashboard-title">Welcome, <span id="dashboard-username"></span>.</h2>
+        <section id="locked-vault" class="vault-panel" aria-labelledby="locked-title" hidden>
+          <h3 id="locked-title">Vault locked</h3>
+          <p id="vault-locked-message" role="status">Unlock to enable key access in this session.</p>
+          <form id="unlock-form" class="form" autocomplete="on">
+            <div class="field">
+              <label for="unlock-password">Account password</label>
+              <input id="unlock-password" name="password" type="password" required
+                     maxlength="1024" autocomplete="current-password">
+            </div>
+            <p id="unlock-error" class="small-status form-error" role="alert" aria-live="assertive"></p>
+            <button class="button button-primary" type="submit">Unlock vault</button>
+          </form>
+        </section>
+
+        <section id="migration-required" class="vault-panel notice-panel"
+                 aria-labelledby="migration-title" role="status" hidden>
+          <h3 id="migration-title">Recovery migration required</h3>
+          <p>This legacy account has a recovery key but no password-wrapped vault key.
+             Use the recovery migration workflow with your saved key to set a password
+             for this same vault. Your current session will sign out.</p>
+          <button id="start-migration" class="button button-secondary" type="button">Recover this account</button>
+        </section>
+
+        <section id="vault-unavailable" class="vault-panel notice-panel"
+                 aria-labelledby="unavailable-title" role="alert" hidden>
+          <h3 id="unavailable-title">Vault unavailable</h3>
+          <p>The stored vault key could not be validated. No key material was changed.
+             Contact the server administrator.</p>
+        </section>
+
+        <section id="unlocked-vault" class="vault-panel" aria-labelledby="unlocked-title" hidden>
+          <h3 id="unlocked-title">Vault unlocked</h3>
+          <p id="vault-unlocked-message" role="status">
+            Key access is available only in this session. The vault will lock after inactivity.
+          </p>
+          <button id="lock-vault-button" class="button button-secondary" type="button">
+            Lock vault
+          </button>
+          <section id="backup-management" class="backup-management" aria-labelledby="backup-title">
+            <div class="profile-section-heading">
+              <div>
+                <p class="eyebrow">Portable encrypted copy</p>
+                <h3 id="backup-title">Profile backup and import</h3>
+              </div>
+            </div>
+            <p class="backup-explanation">
+              A portable backup contains only profiles you own. It is encrypted with a separate
+              passphrase and can be imported as new, destination-encrypted profiles. Shared
+              profiles and sharing permissions are not included.
+            </p>
+            <form id="backup-export-form" class="form backup-form" autocomplete="off">
+              <h4>Export your profiles</h4>
+              <div class="field">
+                <label for="backup-account-password">Current account password</label>
+                <input id="backup-account-password" type="password" required maxlength="1024"
+                       autocomplete="current-password">
+              </div>
+              <div class="field">
+                <label for="backup-export-passphrase">New backup passphrase</label>
+                <input id="backup-export-passphrase" type="password" required minlength="12"
+                       maxlength="1024" autocomplete="new-password">
+              </div>
+              <div class="field">
+                <label for="backup-export-confirm">Confirm backup passphrase</label>
+                <input id="backup-export-confirm" type="password" required minlength="12"
+                       maxlength="1024" autocomplete="new-password">
+              </div>
+              <label class="backup-checkbox">
+                <input id="backup-include-photos" type="checkbox" checked>
+                Include normalized photographs
+              </label>
+              <button id="backup-export-button" class="button button-primary" type="submit">
+                Download encrypted backup
+              </button>
+            </form>
+            <form id="backup-inspect-form" class="form backup-form" autocomplete="off">
+              <h4>Inspect and import a backup</h4>
+              <div class="field">
+                <label for="backup-import-file">Encrypted .pvbackup file</label>
+                <input id="backup-import-file" type="file" accept=".pvbackup,application/octet-stream"
+                       required>
+              </div>
+              <div class="field">
+                <label for="backup-import-passphrase">Backup passphrase</label>
+                <input id="backup-import-passphrase" type="password" required minlength="12"
+                       maxlength="1024" autocomplete="off">
+              </div>
+              <div class="field">
+                <label for="backup-duplicate-handling">When an exact profile already exists</label>
+                <select id="backup-duplicate-handling">
+                  <option value="import_as_new">Import as a new profile</option>
+                  <option value="skip_exact_matches">Skip exact matches</option>
+                </select>
+              </div>
+              <button id="backup-inspect-button" class="button button-secondary" type="submit">
+                Inspect backup
+              </button>
+            </form>
+            <section id="backup-preview" class="backup-preview" aria-labelledby="backup-preview-title" hidden>
+              <h4 id="backup-preview-title">Import preview</h4>
+              <p id="backup-preview-summary" role="status" aria-live="polite"></p>
+              <ul id="backup-preview-warnings"></ul>
+              <button id="backup-import-button" class="button button-primary" type="button" disabled>
+                Import as new profiles
+              </button>
+            </section>
+            <p id="backup-status" class="small-status" role="status" aria-live="polite"></p>
+          </section>
+          <form id="password-change-form" class="form password-change-form" autocomplete="on">
+            <h3>Change account password</h3>
+            <div class="field">
+              <label for="current-password">Current password</label>
+              <input id="current-password" name="current_password" type="password" required
+                     maxlength="1024" autocomplete="current-password">
+            </div>
+            <div class="field">
+              <label for="new-password">New password</label>
+              <input id="new-password" name="new_password" type="password" required
+                     minlength="15" maxlength="256" autocomplete="new-password"
+                     aria-describedby="new-password-help">
+              <small id="new-password-help">
+                Use 15–128 characters and no more than 1,024 UTF-8 bytes.
+              </small>
+            </div>
+            <p id="password-change-error" class="small-status form-error"
+               role="alert" aria-live="assertive"></p>
+            <button class="button button-primary" type="submit">Change password</button>
+          </form>
+
+          <section id="profile-management" class="profile-management" aria-labelledby="profiles-title">
+            <section id="profile-list-view" aria-label="Your profiles">
+            <div class="profile-toolbar">
+              <div>
+                <p class="eyebrow">Private collection</p>
+                <h3 id="profiles-title">People in your vault</h3>
+              </div>
+              <button id="add-profile-button" class="button button-primary" type="button">Add profile</button>
+            </div>
+            <section id="profile-overview" class="profile-overview" aria-labelledby="profile-overview-title">
+              <div class="profile-section-heading">
+                <div>
+                  <p class="eyebrow">Encrypted profile insights</p>
+                  <h4 id="profile-overview-title">Your collection at a glance</h4>
+                </div>
+                <span id="profile-overview-status" class="small-status" role="status" aria-live="polite"></span>
+              </div>
+              <div class="profile-stat-grid" aria-label="Collection statistics">
+                <article class="profile-stat"><span>Total profiles</span><strong id="profile-stat-total">—</strong></article>
+                <article class="profile-stat"><span>Favorites</span><strong id="profile-stat-favorites">—</strong></article>
+                <article class="profile-stat"><span>Categories</span><strong id="profile-stat-categories">—</strong></article>
+                <article class="profile-stat"><span>Tags</span><strong id="profile-stat-tags">—</strong></article>
+                <article class="profile-stat"><span>With photos</span><strong id="profile-stat-photos">—</strong></article>
+              </div>
+              <div class="profile-organization-grid">
+                <section aria-labelledby="profile-category-title">
+                  <h5 id="profile-category-title">Relationship categories</h5>
+                  <div id="profile-category-chips" class="organization-chips"></div>
+                </section>
+                <section aria-labelledby="profile-tag-title">
+                  <h5 id="profile-tag-title">Tags</h5>
+                  <div id="profile-tag-chips" class="organization-chips"></div>
+                </section>
+              </div>
+              <div class="profile-recent-grid">
+                <section>
+                  <h5>Recently updated</h5>
+                  <div id="profile-recent-updated" class="profile-recent-list"></div>
+                </section>
+                <section>
+                  <h5>Recently created</h5>
+                  <div id="profile-recent-created" class="profile-recent-list"></div>
+                </section>
+              </div>
+            </section>
+
+            <form id="profile-search-form" class="profile-search" role="search" autocomplete="off">
+              <div class="profile-search-row">
+                <div class="field profile-search-query">
+                  <label for="profile-search-query">Search your encrypted profiles</label>
+                  <input id="profile-search-query" type="search" maxlength="128" spellcheck="false"
+                         autocapitalize="none" autocomplete="off"
+                         placeholder="Name, organization, city, tags, notes…">
+                </div>
+                <button class="button button-primary" type="submit">Search privately</button>
+                <button id="profile-search-cancel" class="button button-secondary" type="button" hidden>
+                  Stop scan
+                </button>
+              </div>
+              <details id="profile-filter-panel" class="profile-filter-panel">
+                <summary>Filters and sorting</summary>
+                <div class="profile-search-filters">
+                  <div class="field">
+                    <label for="profile-filter-category">Relationship category</label>
+                    <select id="profile-filter-category"><option value="">Any category</option></select>
+                  </div>
+                  <div class="field">
+                    <label for="profile-filter-favorite">Favorite</label>
+                    <select id="profile-filter-favorite">
+                      <option value="">All profiles</option>
+                      <option value="true">Favorites only</option>
+                      <option value="false">Not favorites</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="profile-filter-photo">Photograph</label>
+                    <select id="profile-filter-photo">
+                      <option value="">Any</option>
+                      <option value="true">Has a photo</option>
+                      <option value="false">No photo</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="profile-filter-tags">Tags <span class="optional-label">(all listed tags)</span></label>
+                    <input id="profile-filter-tags" maxlength="1470" autocomplete="off">
+                  </div>
+                  <div class="field">
+                    <label for="profile-filter-occupation">Occupation</label>
+                    <input id="profile-filter-occupation" maxlength="160" autocomplete="off">
+                  </div>
+                  <div class="field">
+                    <label for="profile-filter-organization">Organization</label>
+                    <input id="profile-filter-organization" maxlength="160" autocomplete="off">
+                  </div>
+                  <div class="field">
+                    <label for="profile-filter-city">City</label>
+                    <input id="profile-filter-city" maxlength="128" autocomplete="off">
+                  </div>
+                  <div class="field">
+                    <label for="profile-sort">Sort results</label>
+                    <select id="profile-sort">
+                      <option value="updated_newest">Recently updated</option>
+                      <option value="updated_oldest">Least recently updated</option>
+                      <option value="created_newest">Recently created</option>
+                      <option value="created_oldest">Oldest created</option>
+                      <option value="name_asc">Name A–Z</option>
+                      <option value="name_desc">Name Z–A</option>
+                      <option value="favorites_first">Favorites first</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="profile-filter-created-after">Created on or after</label>
+                    <input id="profile-filter-created-after" type="date">
+                  </div>
+                  <div class="field">
+                    <label for="profile-filter-created-before">Created on or before</label>
+                    <input id="profile-filter-created-before" type="date">
+                  </div>
+                  <div class="field">
+                    <label for="profile-filter-modified-after">Updated on or after</label>
+                    <input id="profile-filter-modified-after" type="date">
+                  </div>
+                  <div class="field">
+                    <label for="profile-filter-modified-before">Updated on or before</label>
+                    <input id="profile-filter-modified-before" type="date">
+                  </div>
+                </div>
+                <div class="profile-filter-actions">
+                  <button id="profile-filter-clear" class="button button-secondary" type="button">Clear filters</button>
+                </div>
+              </details>
+            </form>
+            <div class="profile-results-toolbar">
+              <p id="profile-search-status" class="small-status" role="status" aria-live="polite"></p>
+              <div class="profile-view-switch" role="group" aria-label="Profile display">
+                <button id="profile-grid-view" class="button button-secondary is-selected" type="button"
+                        aria-pressed="true">Grid</button>
+                <button id="profile-list-view-button" class="button button-secondary" type="button"
+                        aria-pressed="false">List</button>
+              </div>
+            </div>
+            <div class="profile-scan-actions">
+              <p id="profile-scan-note" class="profile-scan-note" hidden></p>
+              <button id="profile-search-more" class="button button-secondary" type="button" hidden>
+                Continue secure scan
+              </button>
+            </div>
+            <p id="profiles-message" class="small-status" role="status" aria-live="polite"></p>
+              <p id="profiles-loading" class="profile-loading" role="status" hidden>Loading encrypted profiles…</p>
+              <p id="profiles-empty" class="profile-empty" hidden>
+                No profiles match this search. Try changing the search or filters.
+              </p>
+              <div id="profiles-grid" class="profiles-grid"></div>
+              <nav id="profiles-pagination" class="profile-pagination" aria-label="Profile pages" hidden>
+                <button id="profiles-previous" class="button button-secondary" type="button">Previous</button>
+                <span id="profiles-page-label" aria-live="polite"></span>
+                <button id="profiles-next" class="button button-secondary" type="button">Next</button>
+              </nav>
+            </section>
+
+            <section id="profile-detail-view" class="profile-view" aria-label="Profile details" hidden>
+              <button id="profile-detail-back" class="button button-secondary" type="button">Back to profiles</button>
+              <div id="profile-detail-content"></div>
+            </section>
+
+            <section id="profile-form-view" class="profile-view" aria-labelledby="profile-form-title" hidden>
+              <h3 id="profile-form-title">Add profile</h3>
+              <p>Only add information you have permission to keep. Every field except full name is optional.</p>
+              <form id="profile-form" class="profile-form" autocomplete="off">
+                <fieldset>
+                  <legend>Basic information</legend>
+                  <div class="profile-fields-grid">
+                    <div class="field">
+                      <label for="profile-full-name">Full name <span aria-hidden="true">*</span></label>
+                      <input id="profile-full-name" required maxlength="160" autocomplete="off">
+                    </div>
+                    <div class="field">
+                      <label for="profile-preferred-name">Preferred name</label>
+                      <input id="profile-preferred-name" maxlength="100" autocomplete="off">
+                    </div>
+                    <div class="field">
+                      <label for="profile-date-of-birth">Date of birth</label>
+                      <input id="profile-date-of-birth" type="date" min="1800-01-01">
+                    </div>
+                    <div class="field">
+                      <label for="profile-birthplace">Birthplace</label>
+                      <input id="profile-birthplace" maxlength="128" autocomplete="off">
+                    </div>
+                    <div class="field">
+                      <label for="profile-pronouns">Pronouns</label>
+                      <input id="profile-pronouns" maxlength="64" autocomplete="off">
+                    </div>
+                    <div class="field">
+                      <label for="profile-nationality">Nationality</label>
+                      <input id="profile-nationality" maxlength="80" autocomplete="off">
+                    </div>
+                  </div>
+                  <div class="field profile-photo-field">
+                    <label for="profile-photo-input">Profile photograph</label>
+                    <input id="profile-photo-input" type="file" accept="image/jpeg,image/png,image/webp">
+                    <small>JPEG, PNG or WebP. The server validates and re-encodes the image; maximum normalized size is 96 KiB.</small>
+                    <div class="profile-photo-preview-wrap">
+                      <img id="profile-photo-preview" class="profile-photo-preview" alt="Selected profile photograph preview" hidden>
+                      <span id="profile-photo-empty" class="profile-avatar profile-avatar-large" aria-hidden="true">P</span>
+                      <button id="remove-profile-photo" class="button button-secondary" type="button" hidden>Remove photograph</button>
+                    </div>
+                  </div>
+                </fieldset>
+
+                <fieldset>
+                  <legend>Contact information</legend>
+                  <div class="profile-fields-grid">
+                    <div class="field"><label for="profile-phones">Phone numbers <span class="optional-label">(one per line)</span></label><textarea id="profile-phones" rows="3" maxlength="512"></textarea></div>
+                    <div class="field"><label for="profile-emails">Email addresses <span class="optional-label">(one per line)</span></label><textarea id="profile-emails" rows="3" maxlength="1024"></textarea></div>
+                    <div class="field"><label for="profile-city">Current city</label><input id="profile-city" maxlength="128"></div>
+                    <div class="field"><label for="profile-country">Country</label><input id="profile-country" maxlength="80"></div>
+                    <div class="field"><label for="profile-address">Address</label><textarea id="profile-address" rows="2" maxlength="512"></textarea></div>
+                    <div class="field"><label for="profile-website">Personal website</label><input id="profile-website" type="url" maxlength="2048" placeholder="https://example.test"></div>
+                  </div>
+                </fieldset>
+
+                <fieldset>
+                  <legend>Professional information</legend>
+                  <div class="profile-fields-grid">
+                    <div class="field"><label for="profile-occupation">Occupation</label><input id="profile-occupation" maxlength="160"></div>
+                    <div class="field"><label for="profile-organization">Organization</label><input id="profile-organization" maxlength="160"></div>
+                    <div class="field"><label for="profile-job-title">Job title</label><input id="profile-job-title" maxlength="160"></div>
+                    <div class="field"><label for="profile-education-institution">Educational institution</label><input id="profile-education-institution" maxlength="200"></div>
+                    <div class="field"><label for="profile-education">Education</label><textarea id="profile-education" rows="2" maxlength="1000"></textarea></div>
+                    <div class="field"><label for="profile-skills">Skills <span class="optional-label">(one per line)</span></label><textarea id="profile-skills" rows="3"></textarea></div>
+                    <div class="field"><label for="profile-professional-interests">Professional interests <span class="optional-label">(one per line)</span></label><textarea id="profile-professional-interests" rows="3"></textarea></div>
+                  </div>
+                </fieldset>
+
+                <fieldset>
+                  <legend>Social links</legend>
+                  <div class="profile-fields-grid">
+                    <div class="field"><label for="profile-linkedin">LinkedIn</label><input id="profile-linkedin" type="url" maxlength="2048" placeholder="https://"></div>
+                    <div class="field"><label for="profile-github">GitHub</label><input id="profile-github" type="url" maxlength="2048" placeholder="https://"></div>
+                    <div class="field"><label for="profile-instagram">Instagram</label><input id="profile-instagram" type="url" maxlength="2048" placeholder="https://"></div>
+                    <div class="field"><label for="profile-facebook">Facebook</label><input id="profile-facebook" type="url" maxlength="2048" placeholder="https://"></div>
+                    <div class="field"><label for="profile-other-social">Other links <span class="optional-label">(Label | URL, one per line)</span></label><textarea id="profile-other-social" rows="3"></textarea></div>
+                  </div>
+                </fieldset>
+
+                <fieldset>
+                  <legend>Interests and relationships</legend>
+                  <div class="profile-fields-grid">
+                    <div class="field"><label for="profile-relationship">Relationship category</label><input id="profile-relationship" maxlength="64"></div>
+                    <div class="field"><label for="profile-interests">Interests <span class="optional-label">(one per line)</span></label><textarea id="profile-interests" rows="3"></textarea></div>
+                    <div class="field"><label for="profile-hobbies">Hobbies <span class="optional-label">(one per line)</span></label><textarea id="profile-hobbies" rows="3"></textarea></div>
+                    <div class="field"><label for="profile-important-dates">Important dates <span class="optional-label">(Label | YYYY-MM-DD)</span></label><textarea id="profile-important-dates" rows="3"></textarea></div>
+                    <div class="field"><label for="profile-tags">Tags <span class="optional-label">(one per line)</span></label><textarea id="profile-tags" rows="3"></textarea></div>
+                  </div>
+                  <label class="favorite-control"><input id="profile-favorite" type="checkbox"> Mark as a favorite</label>
+                </fieldset>
+
+                <fieldset>
+                  <legend>Personal notes</legend>
+                  <div class="field">
+                    <label for="profile-notes">Notes</label>
+                    <textarea id="profile-notes" rows="6" maxlength="16384" aria-describedby="profile-notes-help"></textarea>
+                    <small id="profile-notes-help">Private notes are encrypted with the profile. Avoid passwords, financial credentials, medical records or government identifiers.</small>
+                  </div>
+                </fieldset>
+                <p id="profile-form-error" class="small-status form-error" role="alert" aria-live="assertive"></p>
+                <button id="profile-conflict-reload" class="button button-secondary" type="button" hidden>
+                  Reload latest version
+                </button>
+                <div class="profile-form-actions">
+                  <button id="cancel-profile-form" class="button button-secondary" type="button">Cancel</button>
+                  <button id="save-profile-button" class="button button-primary" type="submit">Save profile</button>
+                </div>
+              </form>
+            </section>
+            <dialog id="profile-delete-dialog" aria-labelledby="profile-delete-title" aria-describedby="profile-delete-copy">
+              <h3 id="profile-delete-title">Delete this profile?</h3>
+              <p id="profile-delete-copy">The profile will be removed from the active database. SQLite pages, WAL files and backups may retain historical bytes.</p>
+              <div class="profile-form-actions">
+                <button id="cancel-profile-delete" class="button button-secondary" type="button">Keep profile</button>
+                <button id="confirm-profile-delete" class="button button-danger" type="button">Delete profile</button>
+              </div>
+            </dialog>
+          </section>
+
+          <section id="sharing-management" class="sharing-panel" aria-labelledby="sharing-title">
+            <div class="profile-section-heading">
+              <div>
+                <p class="eyebrow">Private account-to-account access</p>
+                <h3 id="sharing-title">Profile sharing</h3>
+              </div>
+              <span id="sharing-status" class="small-status" role="status" aria-live="polite"></span>
+            </div>
+            <p class="sharing-explainer">
+              Shares are read-only snapshots. Choose and review the exact fields before inviting someone.
+              Later profile edits are not shared until you explicitly publish a refresh.
+            </p>
+            <div class="sharing-collections-grid">
+              <section class="sharing-collection" aria-labelledby="outgoing-shares-title">
+                <h4 id="outgoing-shares-title">Shared by you</h4>
+                <div id="sharing-outgoing" class="sharing-list">
+                  <p class="small-status">No outgoing shares.</p>
+                </div>
+              </section>
+              <section class="sharing-collection" aria-labelledby="incoming-shares-title">
+                <h4 id="incoming-shares-title">Shared with you</h4>
+                <div id="sharing-incoming" class="sharing-list">
+                  <p class="small-status">No incoming shares.</p>
+                </div>
+              </section>
+            </div>
+          </section>
+
+          <dialog id="share-create-dialog" class="sharing-dialog"
+                  aria-labelledby="share-create-title" aria-describedby="share-create-copy">
+            <h3 id="share-create-title">Share profile snapshot</h3>
+            <p id="share-create-copy">
+              Invitations go only to a registered PERSONA Vault username. All fields start unselected.
+              The recipient cannot edit or forward this snapshot.
+            </p>
+            <form id="share-create-form" class="sharing-form" autocomplete="off">
+              <div class="field">
+                <label for="share-recipient-username">Exact recipient username</label>
+                <input id="share-recipient-username" required minlength="3" maxlength="32"
+                       autocapitalize="none" spellcheck="false" autocomplete="off"
+                       pattern="[A-Za-z0-9_-]+">
+              </div>
+              <fieldset class="sharing-fields">
+                <legend>Fields to disclose</legend>
+                <label><input type="checkbox" name="basic"> Basic information</label>
+                <label><input type="checkbox" name="photo"> Photograph</label>
+                <label><input type="checkbox" name="contact"> Contact information</label>
+                <label><input type="checkbox" name="professional"> Professional information</label>
+                <label><input type="checkbox" name="social_links"> Social links</label>
+                <label><input type="checkbox" name="interests"> Interests and important dates</label>
+                <label><input type="checkbox" name="relationship_information"> Relationship information</label>
+                <label><input type="checkbox" name="tags"> Tags</label>
+                <label><input type="checkbox" name="personal_notes"> Personal notes</label>
+              </fieldset>
+              <div class="field">
+                <label for="share-expires-at">Optional expiry</label>
+                <input id="share-expires-at" type="datetime-local">
+                <small>Leave blank for no expiry. If set, expiry must be within 365 days.</small>
+              </div>
+              <section id="share-preview" class="share-preview" aria-labelledby="share-preview-title" hidden>
+                <h4 id="share-preview-title">Review exactly what will be shared</h4>
+                <div id="share-preview-content" class="share-preview-content"></div>
+              </section>
+              <p id="share-create-status" class="small-status" role="status" aria-live="polite"></p>
+              <div class="profile-form-actions">
+                <button id="cancel-share-create" class="button button-secondary" type="button">Cancel</button>
+                <button id="preview-share" class="button button-secondary" type="button">Preview selection</button>
+                <button id="confirm-share-create" class="button button-primary" type="button" disabled>
+                  Confirm and invite
+                </button>
+              </div>
+            </form>
+          </dialog>
+
+          <dialog id="shared-snapshot-dialog" class="sharing-dialog"
+                  aria-labelledby="shared-snapshot-title">
+            <h3 id="shared-snapshot-title">Shared profile snapshot</h3>
+            <p id="shared-snapshot-owner" class="small-status"></p>
+            <div id="shared-snapshot-content" class="share-preview-content"></div>
+            <p class="sharing-warning">This is a read-only snapshot. The owner must explicitly publish updates.</p>
+            <div class="profile-form-actions">
+              <button id="close-shared-snapshot" class="button button-secondary" type="button">Close</button>
+            </div>
+          </dialog>
+        </section>
+
+        <section class="vault-panel" aria-labelledby="security-title">
+          <h3 id="security-title">Account security</h3>
+          <p id="recovery-status" role="status"></p>
+          <p>If you lose both your password and your recovery key, the server cannot restore access.</p>
+          <form id="rotate-form" class="form" method="post" autocomplete="off" hidden>
+            <div class="field">
+              <label for="rotate-password">Current password</label>
+              <input id="rotate-password" type="password" required maxlength="1024" autocomplete="current-password">
+            </div>
+            <label><input id="rotate-confirm" type="checkbox" required>
+              Replace my recovery key. My previous key will stop working on this account.</label>
+            <button type="submit" class="button button-secondary">Rotate recovery key</button>
+          </form>
+          <p id="rotate-message" class="small-status" role="status" aria-live="polite"></p>
+        </section>
+        <p id="dashboard-message" class="small-status" role="status" aria-live="polite"></p>
+        <div class="dashboard-actions">
+          <button id="logout-button" class="button button-secondary" type="button">Sign out</button>
+          <button id="logout-all-button" class="button button-secondary" type="button">
+            Sign out all sessions
+          </button>
+        </div>
+      </section>
+
+      <p class="privacy-note">
+        Your sign-in session is held in an HttpOnly cookie. Passwords, recovery keys,
+        and encryption keys are not stored in browser storage. This server-side unlock
+        is not end-to-end encryption.
+      </p>
+    </main>
+
+    <footer class="site-footer">
+      <span>PERSONA Vault</span>
+      <span>Self-hosted personal information foundation</span>
+    </footer>
+  </body>
+</html>

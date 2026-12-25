@@ -1,121 +1,66 @@
-use sqlx::{
-    sqlite::{SqliteConnectOptions, SqlitePoolOptions},
-    SqlitePool,
-};
-use std::{
-    error::Error,
-    fs,
-    path::PathBuf,
-    time::{SystemTime, UNIX_EPOCH},
-};
+use personavault::security::admin_database_backup::{create_backup, restore_backup};
+use std::{collections::HashMap, error::Error, ffi::OsString, path::PathBuf};
 
-async fn verify_database(pool: &SqlitePool) -> Result<(), Box<dyn Error>> {
-    let result: String =
-        sqlx::query_scalar("PRAGMA integrity_check")
-            .fetch_one(pool)
-            .await?;
-
-    if result != "ok" {
-        return Err(format!("Database integrity check failed: {result}").into());
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
+    let mut arguments = std::env::args_os().skip(1);
+    let command = arguments
+        .next()
+        .and_then(|value| value.into_string().ok())
+        .ok_or(usage())?;
+    match command.as_str() {
+        "create" => {
+            let options = parse_options(arguments, &["--source", "--output", "--passphrase-file"])?;
+            let source = required_path(&options, "--source")?;
+            let output = required_path(&options, "--output")?;
+            let passphrase = required_path(&options, "--passphrase-file")?;
+            create_backup(&source, &output, &passphrase).await?;
+            println!("Encrypted, integrity-checked administrative backup created.");
+            println!("Artifact: {}", output.display());
+        }
+        "restore" => {
+            let options = parse_options(arguments, &["--backup", "--output", "--passphrase-file"])?;
+            let backup = required_path(&options, "--backup")?;
+            let output = required_path(&options, "--output")?;
+            let passphrase = required_path(&options, "--passphrase-file")?;
+            restore_backup(&backup, &output, &passphrase).await?;
+            println!("Administrative backup authenticated and restored to a new verified file.");
+            println!("Restored database: {}", output.display());
+        }
+        _ => return Err(usage().into()),
     }
-
-    let violations: i64 =
-        sqlx::query_scalar(
-            "SELECT COUNT(*) FROM pragma_foreign_key_check"
-        )
-        .fetch_one(pool)
-        .await?;
-
-    if violations != 0 {
-        return Err(
-            format!("Found {violations} foreign-key violations").into()
-        );
-    }
-
     Ok(())
 }
 
-#[tokio::main]
-async fn main() -> Result<(), Box<dyn Error>> {
-    let server_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let project_dir = server_dir
-        .parent()
-        .ok_or("Project directory not found")?;
-
-    let db_path = project_dir.join("storage/persona.db");
-    let backup_dir = project_dir.join("backups");
-
-    if !db_path.is_file() {
-        return Err(format!("Database not found: {}", db_path.display()).into());
+fn parse_options(
+    arguments: impl Iterator<Item = OsString>,
+    expected: &[&str],
+) -> Result<HashMap<String, PathBuf>, Box<dyn Error + Send + Sync>> {
+    let mut options = HashMap::new();
+    let mut arguments = arguments;
+    while let Some(flag) = arguments.next() {
+        let flag = flag
+            .into_string()
+            .map_err(|_| "command-line options must be UTF-8")?;
+        if !expected.contains(&flag.as_str()) || options.contains_key(&flag) {
+            return Err(usage().into());
+        }
+        let value = arguments.next().ok_or_else(usage)?;
+        options.insert(flag, PathBuf::from(value));
     }
-
-    fs::create_dir_all(&backup_dir)?;
-
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(
-            &backup_dir,
-            fs::Permissions::from_mode(0o700),
-        )?;
+    if options.len() != expected.len() {
+        return Err(usage().into());
     }
+    Ok(options)
+}
 
-    let timestamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)?
-        .as_nanos();
+fn required_path(
+    options: &HashMap<String, PathBuf>,
+    name: &str,
+) -> Result<PathBuf, Box<dyn Error + Send + Sync>> {
+    options.get(name).cloned().ok_or_else(|| usage().into())
+}
 
-    let backup_path =
-        backup_dir.join(format!("persona-{timestamp}.sqlite3"));
-
-    let source_options = SqliteConnectOptions::new()
-        .filename(&db_path)
-        .read_only(true)
-        .foreign_keys(true);
-
-    let source = SqlitePoolOptions::new()
-        .max_connections(1)
-        .connect_with(source_options)
-        .await?;
-
-    verify_database(&source).await?;
-
-    // VACUUM INTO creates a consistent snapshot, including committed WAL data.
-    sqlx::query("VACUUM INTO ?")
-        .bind(backup_path.to_string_lossy().to_string())
-        .execute(&source)
-        .await?;
-
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(
-            &backup_path,
-            fs::Permissions::from_mode(0o600),
-        )?;
-    }
-
-    let backup_options = SqliteConnectOptions::new()
-        .filename(&backup_path)
-        .read_only(true)
-        .foreign_keys(true);
-
-    let backup = SqlitePoolOptions::new()
-        .max_connections(1)
-        .connect_with(backup_options)
-        .await?;
-
-    if let Err(error) = verify_database(&backup).await {
-        backup.close().await;
-        source.close().await;
-        let _ = fs::remove_file(&backup_path);
-        return Err(error);
-    }
-
-    backup.close().await;
-    source.close().await;
-
-    println!("Backup created and verified.");
-    println!("Path: {}", backup_path.display());
-
-    Ok(())
+fn usage() -> &'static str {
+    "usage: backup create --source <sqlite-db> --output <new.pvdbbackup> --passphrase-file <private-file>\n       backup restore --backup <file.pvdbbackup> --output <new-sqlite-db> --passphrase-file <private-file>"
 }

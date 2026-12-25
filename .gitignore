@@ -1,21 +1,104 @@
-# Rust build output
-/server/target/
-
-# Private database and SQLite files
+# Local databases, WAL/journal sidecars, and application data.
 /storage/
-/server/*.db
-*.sqlite3
-*.sqlite
-*.db-wal
-*.db-shm
-
-# Local backups
 /backups/
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.sqlite-journal
+*.sqlite3-journal
+*.pvbackup
+*.pvdbbackup
+*.profile-export
+*.profile-import
 
-# Secrets and local environment files
+# Environment files and local credentials. Keep the sanitized example tracked.
 .env
 .env.*
 !.env.example
+!.env.*.example
+.netrc
+.npmrc
+.pypirc
+credentials
+credentials.*
+secrets/
+secret/
+*.secret
+*.secrets
+*.credentials
+*.credential
+*.token
+*.cookie
+*.session
+cookies.txt
+.ssh/
+.aws/
+.azure/
 
-# Editor and OS files
+# Private keys and account recovery material.
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+id_rsa
+id_ed25519
+id_ecdsa
+recovery-key.txt
+recovery_key.txt
+recoverykey.txt
+recovery-key.json
+recovery_key.json
+recoverykey.json
+
+# Personal photographs, profile exports, and local profile data.
+photos/
+photographs/
+profile-data/
+profile_exports/
+profile-exports/
+personal-data/
+personal_data/
+uploads/
+user-uploads/
+user_uploads/
+profile-photos/
+profile_photos/
+*.profile.json
+*.profiles.json
+*.personal-data.json
+*.contacts.json
+
+# Build output and dependency caches.
+/target/
+target/
+node_modules/
+coverage/
+dist/
+
+# Temporary tests, scratch files, source safety copies, and sensitive logs.
+tmp/
+temp/
+.tmp/
+*.tmp
+*.temp
+*.swp
+*.swo
+*.log
+logs/
+*.trace
+*.before-*
+*.bak
+*.backup
+
+# Local IDE and operating-system state.
+.idea/
+.vscode/
+.fleet/
+.settings/
+.project
 .DS_Store
+Thumbs.db
