@@ -1,6 +1,6 @@
 # PERSONA Vault
 
-**Author and maintainer** · [Shivraj Singh (@Shivraj8960)](https://github.com/Shivraj8960)
+**Author and maintainer** · [Shivraj Singh (@Shivraj8960)](https://github.com/Shivraj8960) · [Contributors](#contributors)
 
 PERSONA Vault is a self-hosted personal information vault foundation. The current
 implementation provides account registration and sign-in, server-side sessions,
@@ -143,3 +143,10 @@ default `storage/persona.db` path.
 - [Task 9 implementation report](docs/TASK_09_IMPLEMENTATION_REPORT.md)
 - [Production deployment and release checklist](docs/PRODUCTION_DEPLOYMENT.md)
 - [Task 10 implementation report](docs/TASK_10_IMPLEMENTATION_REPORT.md)
+
+## Contributors
+
+[Shivraj Singh (@Shivraj8960)](https://github.com/Shivraj8960) created and maintains PERSONA Vault.
+
+See the [contributors graph](https://github.com/Shivraj8960/PersonaVault/graphs/contributors)
+and [commit history](https://github.com/Shivraj8960/PersonaVault/commits/main/) for individual contributions.
