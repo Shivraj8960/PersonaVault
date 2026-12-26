@@ -63,6 +63,11 @@ pub struct SearchCursor {
     pub scanned_bytes: u64,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SearchCursorError {
+    Invalid,
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CursorEnvelope {
@@ -156,13 +161,12 @@ pub fn normalize_request(
 }
 
 pub fn matches(document: &ProfileDocument, criteria: &ProfileSearchCriteria) -> bool {
-    if let Some(query) = criteria.query.as_ref() {
-        if !searchable_values(document)
+    if let Some(query) = criteria.query.as_ref()
+        && !searchable_values(document)
             .into_iter()
             .any(|value| value.to_lowercase().contains(query))
-        {
-            return false;
-        }
+    {
+        return false;
     }
 
     let filters = &criteria.filters;
@@ -216,7 +220,7 @@ pub fn encode_cursor(
     session_digest: &str,
     criteria: &ProfileSearchCriteria,
     cursor: &SearchCursor,
-) -> Result<String, ()> {
+) -> Result<String, SearchCursorError> {
     let mut envelope = CursorEnvelope {
         after_id: cursor.after_id.clone(),
         scanned_count: cursor.scanned_count,
@@ -226,7 +230,7 @@ pub fn encode_cursor(
     envelope.mac = cursor_mac(secret, owner_id, session_digest, criteria, &envelope)?;
     serde_json::to_vec(&envelope)
         .map(|bytes| URL_SAFE_NO_PAD.encode(bytes))
-        .map_err(|_| ())
+        .map_err(|_| SearchCursorError::Invalid)
 }
 
 pub fn decode_cursor(
@@ -235,30 +239,38 @@ pub fn decode_cursor(
     session_digest: &str,
     criteria: &ProfileSearchCriteria,
     encoded: &str,
-) -> Result<SearchCursor, ()> {
+) -> Result<SearchCursor, SearchCursorError> {
     if encoded.is_empty() || encoded.len() > 512 {
-        return Err(());
+        return Err(SearchCursorError::Invalid);
     }
-    let bytes = URL_SAFE_NO_PAD.decode(encoded.as_bytes()).map_err(|_| ())?;
-    let envelope: CursorEnvelope = serde_json::from_slice(&bytes).map_err(|_| ())?;
-    let id = Uuid::parse_str(&envelope.after_id).map_err(|_| ())?;
+    let bytes = URL_SAFE_NO_PAD
+        .decode(encoded.as_bytes())
+        .map_err(|_| SearchCursorError::Invalid)?;
+    let envelope: CursorEnvelope =
+        serde_json::from_slice(&bytes).map_err(|_| SearchCursorError::Invalid)?;
+    let id = Uuid::parse_str(&envelope.after_id).map_err(|_| SearchCursorError::Invalid)?;
     if id.to_string() != envelope.after_id
         || envelope.scanned_count == 0
         || envelope.scanned_count > MAX_PROFILE_SEARCH_SCAN
         || envelope.scanned_bytes > MAX_PROFILE_SEARCH_PLAINTEXT_BYTES
     {
-        return Err(());
+        return Err(SearchCursorError::Invalid);
     }
-    let actual = hex::decode(envelope.mac.as_bytes()).map_err(|_| ())?;
-    let mut mac = HmacSha256::new_from_slice(secret).map_err(|_| ())?;
+    let actual = hex::decode(envelope.mac.as_bytes()).map_err(|_| SearchCursorError::Invalid)?;
+    let mut mac = HmacSha256::new_from_slice(secret).map_err(|_| SearchCursorError::Invalid)?;
     mac.update(b"PERSONA-Vault:profile-search-cursor:v1\0");
     mac.update(owner_id.as_bytes());
     mac.update(session_digest.as_bytes());
-    mac.update(serde_json::to_vec(criteria).map_err(|_| ())?.as_slice());
+    mac.update(
+        serde_json::to_vec(criteria)
+            .map_err(|_| SearchCursorError::Invalid)?
+            .as_slice(),
+    );
     mac.update(envelope.after_id.as_bytes());
     mac.update(&envelope.scanned_count.to_be_bytes());
     mac.update(&envelope.scanned_bytes.to_be_bytes());
-    mac.verify_slice(&actual).map_err(|_| ())?;
+    mac.verify_slice(&actual)
+        .map_err(|_| SearchCursorError::Invalid)?;
     Ok(SearchCursor {
         after_id: envelope.after_id,
         scanned_count: envelope.scanned_count,
@@ -272,12 +284,16 @@ fn cursor_mac(
     session_digest: &str,
     criteria: &ProfileSearchCriteria,
     envelope: &CursorEnvelope,
-) -> Result<String, ()> {
-    let mut mac = HmacSha256::new_from_slice(secret).map_err(|_| ())?;
+) -> Result<String, SearchCursorError> {
+    let mut mac = HmacSha256::new_from_slice(secret).map_err(|_| SearchCursorError::Invalid)?;
     mac.update(b"PERSONA-Vault:profile-search-cursor:v1\0");
     mac.update(owner_id.as_bytes());
     mac.update(session_digest.as_bytes());
-    mac.update(serde_json::to_vec(criteria).map_err(|_| ())?.as_slice());
+    mac.update(
+        serde_json::to_vec(criteria)
+            .map_err(|_| SearchCursorError::Invalid)?
+            .as_slice(),
+    );
     mac.update(envelope.after_id.as_bytes());
     mac.update(&envelope.scanned_count.to_be_bytes());
     mac.update(&envelope.scanned_bytes.to_be_bytes());

@@ -479,7 +479,7 @@ mod tests {
                 .await
                 .is_err()
         );
-        assert_eq!(fs::metadata(&restored).unwrap().len() > 0, true);
+        assert!(fs::metadata(&restored).unwrap().len() > 0);
     }
 
     #[tokio::test]

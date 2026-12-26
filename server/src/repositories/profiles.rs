@@ -11,6 +11,18 @@ pub struct StoredProfile {
     pub updated_at: String,
 }
 
+pub struct ProfileReplacement<'a> {
+    pub owner_id: &'a str,
+    pub profile_id: &'a str,
+    pub expected_ciphertext: &'a [u8],
+    pub expected_nonce: &'a [u8],
+    pub expected_crypto_version: i64,
+    pub ciphertext: &'a [u8],
+    pub nonce: &'a [u8],
+    pub crypto_version: i64,
+    pub updated_at: &'a str,
+}
+
 pub async fn database_now(pool: &SqlitePool) -> Result<String, sqlx::Error> {
     sqlx::query_scalar("SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now')")
         .fetch_one(pool)
@@ -120,16 +132,19 @@ pub async fn count_for_owner(pool: &SqlitePool, owner_id: &str) -> Result<u64, s
 
 pub async fn replace_if_current(
     pool: &SqlitePool,
-    owner_id: &str,
-    profile_id: &str,
-    expected_ciphertext: &[u8],
-    expected_nonce: &[u8],
-    expected_crypto_version: i64,
-    ciphertext: &[u8],
-    nonce: &[u8],
-    crypto_version: i64,
-    updated_at: &str,
+    replacement: ProfileReplacement<'_>,
 ) -> Result<bool, sqlx::Error> {
+    let ProfileReplacement {
+        owner_id,
+        profile_id,
+        expected_ciphertext,
+        expected_nonce,
+        expected_crypto_version,
+        ciphertext,
+        nonce,
+        crypto_version,
+        updated_at,
+    } = replacement;
     let mut transaction = pool.begin().await?;
     let changed = sqlx::query(
         "UPDATE profiles

@@ -193,6 +193,52 @@ mod tests {
     }
 
     #[test]
+    fn deterministic_malformed_image_inputs_never_panic_or_exceed_output_bounds() {
+        let mut state = 0x6a09_e667_f3bc_c909_u64;
+        for case in 0..256 {
+            let length = (case * 97) % 4097;
+            let mut bytes = Vec::with_capacity(length);
+            for _ in 0..length {
+                state ^= state << 13;
+                state ^= state >> 7;
+                state ^= state << 17;
+                bytes.push((state >> 24) as u8);
+            }
+
+            match case % 4 {
+                0 if bytes.len() >= 3 => bytes[..3].copy_from_slice(b"\xff\xd8\xff"),
+                1 if bytes.len() >= 8 => {
+                    bytes[..8].copy_from_slice(b"\x89PNG\r\n\x1a\n");
+                }
+                2 if bytes.len() >= 12 => {
+                    bytes[..4].copy_from_slice(b"RIFF");
+                    bytes[8..12].copy_from_slice(b"WEBP");
+                }
+                _ => {}
+            }
+
+            let result = std::panic::catch_unwind(|| normalize_photo(upload(&bytes)));
+            let Ok(result) = result else {
+                panic!("synthetic malformed image case {case} panicked");
+            };
+            if let Ok(photo) = result {
+                assert_eq!(photo.mime_type, "image/jpeg");
+                let normalized = STANDARD
+                    .decode(photo.data_base64)
+                    .expect("normalized photo should be valid base64");
+                assert!(normalized.len() <= MAX_PHOTO_NORMALIZED_BYTES);
+                let (width, height) = ImageReader::new(Cursor::new(normalized))
+                    .with_guessed_format()
+                    .expect("normalized JPEG format should be detectable")
+                    .into_dimensions()
+                    .expect("normalized JPEG dimensions should be readable");
+                assert!(width <= MAX_NORMALIZED_DIMENSION);
+                assert!(height <= MAX_NORMALIZED_DIMENSION);
+            }
+        }
+    }
+
+    #[test]
     fn jpeg_exif_metadata_is_removed_by_normalization() {
         let jpeg = encoded(ImageFormat::Jpeg);
         let marker = b"SyntheticGPSMetadata";

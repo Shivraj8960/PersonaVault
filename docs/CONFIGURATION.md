@@ -45,8 +45,38 @@ cargo run
 
 For production behind an HTTPS-terminating proxy, set
 `PERSONAVAULT_ENVIRONMENT=production` and `PERSONAVAULT_COOKIE_SECURE=true`. The
-application itself does not terminate TLS or configure trusted proxy headers.
-Production exposure is not recommended until Task 10 is complete.
+production environment rejects an insecure session-cookie setting. The app does
+not terminate TLS, trust forwarding headers, or provide a configurable trusted
+origin or public-host allowlist. It checks mutation Origins against the request
+Host and recovery Origins against the scheme selected by the secure-cookie
+setting. The proxy must reject unknown public Hosts and pass a fixed canonical
+Host upstream. See [Production deployment](PRODUCTION_DEPLOYMENT.md).
+
+Example production values (replace the hostname and paths; these are not secrets):
+
+```sh
+PERSONAVAULT_ENVIRONMENT=production
+PERSONAVAULT_HOST=127.0.0.1
+PERSONAVAULT_PORT=8001
+PERSONAVAULT_DATABASE_PATH=/var/lib/personavault/persona.db
+PERSONAVAULT_DB_MAX_CONNECTIONS=5
+PERSONAVAULT_SQLITE_BUSY_TIMEOUT_MS=5000
+PERSONAVAULT_SESSION_TTL_SECONDS=86400
+PERSONAVAULT_SESSION_IDLE_TTL_SECONDS=1800
+PERSONAVAULT_COOKIE_SECURE=true
+PERSONAVAULT_MAX_REQUEST_BODY_BYTES=2097152
+PERSONAVAULT_LOG_LEVEL=info
+```
+
+Bind only to loopback behind a local proxy. Use an absolute database path inside
+a dedicated service-owned directory with mode `0700`; the application creates
+the database and SQLite WAL sidecars with mode `0600` on Unix and refuses an
+existing group/other-accessible parent directory. Do not put the database on a
+shared/network filesystem or run multiple app processes against it. SQLite WAL,
+vault-key state, and abuse limits are designed for one process. Keep TLS private
+keys outside the application repository. This app has no static master-secret
+setting; do not invent one or put passwords, recovery keys, or backup passphrases
+in the environment.
 
 Invalid configuration fails startup with the setting name only. Values are not
 included in validation errors.

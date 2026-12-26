@@ -1,5 +1,5 @@
 use super::profiles::StoredProfile;
-use sqlx::{FromRow, SqlitePool};
+use sqlx::{AssertSqlSafe, FromRow, SqlitePool};
 
 #[derive(Debug, FromRow, Clone)]
 pub struct ShareRecord {
@@ -68,6 +68,31 @@ pub enum CreateShareResult {
     LimitReached,
 }
 
+pub struct NewShareRecord<'a> {
+    pub share_id: &'a str,
+    pub recipient_id: &'a str,
+    pub wrapped_share_key: &'a [u8],
+    pub payload_nonce: &'a [u8],
+    pub payload_ciphertext: &'a [u8],
+    pub snapshot_revision: &'a str,
+    pub selected_fields: i64,
+    pub snapshot_published_at: &'a str,
+    pub expires_at: Option<&'a str>,
+    pub now: &'a str,
+}
+
+pub struct ShareRefresh<'a> {
+    pub owner_id: &'a str,
+    pub share_id: &'a str,
+    pub expected_snapshot_revision: &'a str,
+    pub new_snapshot_revision: &'a str,
+    pub wrapped_share_key: &'a [u8],
+    pub payload_nonce: &'a [u8],
+    pub payload_ciphertext: &'a [u8],
+    pub published_at: &'a str,
+    pub now: &'a str,
+}
+
 const SHARE_COLUMNS: &str = "share_id, profile_id, owner_id, recipient_id, state, permission,
     crypto_version, wrapped_share_key, payload_nonce, payload_ciphertext, snapshot_revision,
     selected_fields, snapshot_published_at, created_at, expires_at, accepted_at, declined_at,
@@ -82,17 +107,20 @@ const SHARE_SUMMARY_COLUMNS: &str = "share_id, profile_id, state, permission, sn
 pub async fn create_if_current(
     pool: &SqlitePool,
     source: &StoredProfile,
-    share_id: &str,
-    recipient_id: &str,
-    wrapped_share_key: &[u8],
-    payload_nonce: &[u8],
-    payload_ciphertext: &[u8],
-    snapshot_revision: &str,
-    selected_fields: i64,
-    snapshot_published_at: &str,
-    expires_at: Option<&str>,
-    now: &str,
+    new_share: NewShareRecord<'_>,
 ) -> Result<CreateShareResult, sqlx::Error> {
+    let NewShareRecord {
+        share_id,
+        recipient_id,
+        wrapped_share_key,
+        payload_nonce,
+        payload_ciphertext,
+        snapshot_revision,
+        selected_fields,
+        snapshot_published_at,
+        expires_at,
+        now,
+    } = new_share;
     let mut transaction = pool.begin().await?;
     // Release an expired unique owner/profile/recipient slot atomically with
     // the replacement invitation. The predicate is restricted to this exact
@@ -248,11 +276,11 @@ pub async fn list_incoming(
     limit: u32,
     offset: u64,
 ) -> Result<(Vec<ShareSummary>, bool), sqlx::Error> {
-    let mut rows = sqlx::query_as::<_, ShareSummary>(&format!(
+    let mut rows = sqlx::query_as::<_, ShareSummary>(AssertSqlSafe(format!(
         "SELECT {SHARE_SUMMARY_COLUMNS} FROM profile_share_grants
          WHERE recipient_id = ? AND recipient_removed_at IS NULL
          ORDER BY created_at DESC, share_id ASC LIMIT ? OFFSET ?"
-    ))
+    )))
     .bind(recipient_id)
     .bind(i64::from(limit) + 1)
     .bind(offset as i64)
@@ -273,7 +301,7 @@ async fn fetch_page(
     limit: u32,
     offset: u64,
 ) -> Result<(Vec<ShareSummary>, bool), sqlx::Error> {
-    let mut query = sqlx::query_as::<_, ShareSummary>(query).bind(account_id);
+    let mut query = sqlx::query_as::<_, ShareSummary>(AssertSqlSafe(query)).bind(account_id);
     if let Some(profile_id) = optional_profile_id {
         query = query.bind(profile_id);
     }
@@ -294,10 +322,10 @@ pub async fn find_for_owner(
     owner_id: &str,
     share_id: &str,
 ) -> Result<Option<ShareRecord>, sqlx::Error> {
-    sqlx::query_as::<_, ShareRecord>(&format!(
+    sqlx::query_as::<_, ShareRecord>(AssertSqlSafe(format!(
         "SELECT {SHARE_COLUMNS} FROM profile_share_grants
          WHERE owner_id = ? AND share_id = ?"
-    ))
+    )))
     .bind(owner_id)
     .bind(share_id)
     .fetch_optional(pool)
@@ -309,10 +337,10 @@ pub async fn find_for_recipient(
     recipient_id: &str,
     share_id: &str,
 ) -> Result<Option<ShareRecord>, sqlx::Error> {
-    sqlx::query_as::<_, ShareRecord>(&format!(
+    sqlx::query_as::<_, ShareRecord>(AssertSqlSafe(format!(
         "SELECT {SHARE_COLUMNS} FROM profile_share_grants
          WHERE recipient_id = ? AND share_id = ?"
-    ))
+    )))
     .bind(recipient_id)
     .bind(share_id)
     .fetch_optional(pool)
@@ -461,16 +489,19 @@ pub async fn remove_received(
 pub async fn refresh_if_current(
     pool: &SqlitePool,
     source: &StoredProfile,
-    owner_id: &str,
-    share_id: &str,
-    expected_snapshot_revision: &str,
-    new_snapshot_revision: &str,
-    wrapped_share_key: &[u8],
-    payload_nonce: &[u8],
-    payload_ciphertext: &[u8],
-    published_at: &str,
-    now: &str,
+    refresh: ShareRefresh<'_>,
 ) -> Result<bool, sqlx::Error> {
+    let ShareRefresh {
+        owner_id,
+        share_id,
+        expected_snapshot_revision,
+        new_snapshot_revision,
+        wrapped_share_key,
+        payload_nonce,
+        payload_ciphertext,
+        published_at,
+        now,
+    } = refresh;
     expire_for_owner(pool, owner_id, share_id, now).await?;
     let mut transaction = pool.begin().await?;
     let affected = sqlx::query(

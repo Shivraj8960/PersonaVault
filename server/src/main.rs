@@ -38,8 +38,40 @@ async fn run() -> Result<(), Box<dyn Error>> {
         listener,
         application.into_make_service_with_connect_info::<SocketAddr>(),
     )
+    .with_graceful_shutdown(shutdown_signal())
     .await
     .map_err(|_| "The HTTP server stopped unexpectedly")?;
 
     Ok(())
+}
+
+async fn shutdown_signal() {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+
+        let mut terminate = match signal(SignalKind::terminate()) {
+            Ok(signal) => signal,
+            Err(_) => {
+                tracing::error!("Could not register the SIGTERM shutdown handler");
+                return;
+            }
+        };
+
+        tokio::select! {
+            result = tokio::signal::ctrl_c() => {
+                if result.is_err() {
+                    tracing::error!("Could not receive the interrupt shutdown signal");
+                }
+            }
+            _ = terminate.recv() => {}
+        }
+    }
+
+    #[cfg(not(unix))]
+    if tokio::signal::ctrl_c().await.is_err() {
+        tracing::error!("Could not receive the interrupt shutdown signal");
+    }
+
+    tracing::info!("Shutdown signal received; draining in-flight HTTP requests");
 }

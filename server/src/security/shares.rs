@@ -225,16 +225,18 @@ pub async fn create(
     let result = records::create_if_current(
         &state.db,
         &source,
-        &share_id.to_string(),
-        &target_id.to_string(),
-        &wrapped_key,
-        &encrypted.nonce,
-        &encrypted.ciphertext,
-        &snapshot_revision.to_string(),
-        selection_mask,
-        &published_at,
-        expiry.as_deref(),
-        &now,
+        records::NewShareRecord {
+            share_id: &share_id.to_string(),
+            recipient_id: &target_id.to_string(),
+            wrapped_share_key: &wrapped_key,
+            payload_nonce: &encrypted.nonce,
+            payload_ciphertext: &encrypted.ciphertext,
+            snapshot_revision: &snapshot_revision.to_string(),
+            selected_fields: selection_mask,
+            snapshot_published_at: &published_at,
+            expires_at: expiry.as_deref(),
+            now: &now,
+        },
     )
     .await
     .map_err(|_| internal_share_error("Share creation transaction failed"))?;
@@ -499,15 +501,17 @@ pub async fn refresh(
     let changed = records::refresh_if_current(
         &state.db,
         &source,
-        &owner.id,
-        &share_id.to_string(),
-        &request.expected_snapshot_revision.to_string(),
-        &snapshot_revision.to_string(),
-        &wrapped_key,
-        &encrypted.nonce,
-        &encrypted.ciphertext,
-        &published_at,
-        &now,
+        records::ShareRefresh {
+            owner_id: &owner.id,
+            share_id: &share_id.to_string(),
+            expected_snapshot_revision: &request.expected_snapshot_revision.to_string(),
+            new_snapshot_revision: &snapshot_revision.to_string(),
+            wrapped_share_key: &wrapped_key,
+            payload_nonce: &encrypted.nonce,
+            payload_ciphertext: &encrypted.ciphertext,
+            published_at: &published_at,
+            now: &now,
+        },
     )
     .await
     .map_err(|_| internal_share_error("Share refresh transaction failed"))?;

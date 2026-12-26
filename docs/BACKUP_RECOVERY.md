@@ -96,6 +96,27 @@ The admin tool is intentionally whole-file and memory-bounded at 256 MiB. Its
 format is distinct from portable profile files and must not be used as a profile
 import/export mechanism.
 
+## Production backup and rollback practice
+
+Choose a backup cadence and retention policy from the service's recovery point
+and recovery time objectives. Keep encrypted artifacts on a separately
+permissioned/off-host destination, with the passphrase protected separately.
+Restrict the live database directory to the service account (`0700` directory,
+`0600` database/WAL files on Unix). Do not use a plain `cp` of an active SQLite
+main file: committed data can still be in its WAL. The administrative utility
+uses SQLite's snapshot support to include committed WAL content.
+
+Schedule restore drills to a new, nonexistent destination using synthetic or
+explicitly authorized data. Confirm integrity and foreign keys, and document
+who can perform the final service stop and file switch. This CLI never changes
+the configured path or active service itself. Before a future schema migration,
+take and verify an encrypted administrative backup. A rollback should restore
+the previously verified binary together with its matching frontend tree and
+dependency artifact; restore a database snapshot only if the new application
+has made an incompatible schema change. The authorized SQLx 0.9.1 upgrade
+changed no migration or database schema. See
+[Production deployment](PRODUCTION_DEPLOYMENT.md).
+
 ## Synthetic performance check
 
 This manual benchmark creates only a temporary synthetic SQLite database with

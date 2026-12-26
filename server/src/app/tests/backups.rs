@@ -427,7 +427,10 @@ async fn portable_import_rolls_back_the_whole_batch_when_a_late_insert_fails() {
              THEN RAISE(ABORT, 'synthetic second insert failure') END;
          END"
     );
-    sqlx::query(&trigger).execute(&app.pool).await.unwrap();
+    sqlx::query(sqlx::AssertSqlSafe(trigger))
+        .execute(&app.pool)
+        .await
+        .unwrap();
     let response = app
         .send(authenticated_api_request(
             Method::POST,

@@ -26,6 +26,16 @@ pub struct AccountSharingKey {
     pub crypto_version: i64,
 }
 
+pub struct NewAccountKeyEnvelopes<'a> {
+    pub account_id: &'a str,
+    pub username: &'a str,
+    pub password_hash: &'a str,
+    pub password_wrapped_key: &'a [u8],
+    pub recovery_wrapped_key: &'a [u8],
+    pub sharing_public_key: &'a [u8],
+    pub sharing_private_key_envelope: &'a [u8],
+}
+
 pub async fn find_by_username(
     pool: &SqlitePool,
     username: &str,
@@ -175,14 +185,17 @@ pub async fn find_recovery_envelope(
 
 pub async fn create_with_key_envelopes(
     pool: &SqlitePool,
-    account_id: &str,
-    username: &str,
-    password_hash: &str,
-    password_wrapped_key: &[u8],
-    recovery_wrapped_key: &[u8],
-    sharing_public_key: &[u8],
-    sharing_private_key_envelope: &[u8],
+    account: NewAccountKeyEnvelopes<'_>,
 ) -> Result<(), sqlx::Error> {
+    let NewAccountKeyEnvelopes {
+        account_id,
+        username,
+        password_hash,
+        password_wrapped_key,
+        recovery_wrapped_key,
+        sharing_public_key,
+        sharing_private_key_envelope,
+    } = account;
     let mut transaction = pool.begin().await?;
     let operation = async {
         sqlx::query("INSERT INTO accounts (id, username, password_hash) VALUES (?, ?, ?)")

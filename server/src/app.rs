@@ -2067,13 +2067,15 @@ mod tests {
         password_envelope[5] = 1;
         let result = accounts::create_with_key_envelopes(
             &test_app.pool,
-            &id,
-            "rollback-user",
-            "synthetic-argon2id-hash",
-            &password_envelope,
-            b"synthetic-recovery-envelope",
-            &[7u8; 32],
-            b"synthetic-private-key-envelope",
+            accounts::NewAccountKeyEnvelopes {
+                account_id: &id,
+                username: "rollback-user",
+                password_hash: "synthetic-argon2id-hash",
+                password_wrapped_key: &password_envelope,
+                recovery_wrapped_key: b"synthetic-recovery-envelope",
+                sharing_public_key: &[7u8; 32],
+                sharing_private_key_envelope: b"synthetic-private-key-envelope",
+            },
         )
         .await;
         assert!(result.is_err());

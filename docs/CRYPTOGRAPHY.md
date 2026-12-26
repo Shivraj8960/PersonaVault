@@ -101,10 +101,17 @@ a distinct PVPK salt. Recovery reset uses the same independent derivations; it
 does not use the recovery key as the password or KDF salt. PHC hashes from older supported Argon2id profiles are bounded
 and may be upgraded after successful login.
 
-## Security boundary
+## Security boundary: server-side encryption at rest
 
-The server performs verification and unwrap operations. A database-only attacker
-without a password/recovery key faces offline guessing resistance, not an
-unbreakable barrier. A compromised server process can access the DEK while unlocked
-and can observe passwords submitted to the server. This is not end-to-end encryption
-or zero-knowledge storage.
+Profile and photograph payloads are encrypted at rest in SQLite with a DEK, and
+the DEK is wrapped by the account password and recovery key. This is
+**server-side encryption at rest**, not client-side or end-to-end encryption.
+The browser sends passwords and recovery keys to the server. On vault unlock or
+recovery, the Rust process unwraps the DEK and can read/decrypt profile data
+during authorized operations; plaintext and keys exist in server memory while
+in use. The server also handles plaintext during profile search and backup
+export/import. A database-only attacker without credentials faces offline
+guessing resistance, not an unbreakable barrier. A compromised server process,
+host, TLS terminator, or same-origin browser code can observe credentials,
+unlocked keys, or plaintext. This design is not zero-knowledge and does not
+protect against an actively malicious server.

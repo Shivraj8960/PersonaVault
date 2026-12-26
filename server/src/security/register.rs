@@ -93,13 +93,15 @@ pub async fn register(
 
     if let Err(error) = accounts::create_with_key_envelopes(
         &state.db,
-        &id,
-        &username,
-        &password_hash,
-        &password_envelope,
-        &recovery_envelope,
-        &sharing_key_material.public_key,
-        &sharing_key_material.private_key_envelope,
+        accounts::NewAccountKeyEnvelopes {
+            account_id: &id,
+            username: &username,
+            password_hash: &password_hash,
+            password_wrapped_key: &password_envelope,
+            recovery_wrapped_key: &recovery_envelope,
+            sharing_public_key: &sharing_key_material.public_key,
+            sharing_private_key_envelope: &sharing_key_material.private_key_envelope,
+        },
     )
     .await
     {

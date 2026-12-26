@@ -2,9 +2,10 @@
 
 ## Task 1 — Architecture, foundation and core implementation
 
-**Status: Implemented for the current repository scope. Release verification is
-partial: two dependency advisories remain, and the final Task 4 Clippy rerun was
-unavailable. See the Task 4 implementation report for exact results.**
+**Status: Implemented for the current repository scope.** Initial release
+verification at the Task 4 checkpoint was partial; Task 10.1 later resolved the
+dependency and Clippy findings. See the Task 10 implementation report for
+current verification and deployment gates.
 
 Completed foundations:
 
@@ -28,8 +29,8 @@ current controls and remaining risks are listed in `SECURITY.md`.
 
 ## Task 2 — Authentication, registration and session security
 
-**Status: Implemented; security verification is partial because the current lockfile
-still contains two unresolved RustSec advisories.**
+**Status: Implemented.** At the Task 2 checkpoint the lockfile had two RustSec
+advisories; both were subsequently resolved in Task 10.1.
 
 - Enforced 15–128 Unicode code points/1,024 UTF-8 bytes for new passwords while
   keeping shorter existing credentials login-compatible.
@@ -46,14 +47,14 @@ still contains two unresolved RustSec advisories.**
 - Added synthetic API/password/session tests and an isolated headless-Chrome UI
   smoke test. No migration or cryptographic format changed.
 - Narrowly removed the unused `tower-cookies` dependency and updated patched
-  transitive crate versions. `cargo audit` still reports `libsqlite3-sys` and a
-  dormant optional `rsa` dependency; the SQLx upgrade needed to clear these was not
-  made without authorization for that broader compatibility change.
+  transitive crate versions. The then-current audit reported `libsqlite3-sys`
+  and a dormant optional `rsa` dependency; Task 10.1 later upgraded SQLx with
+  explicit authorization and resolved both findings.
 
 ## Task 3 — Encryption and account key management
 
-**Status: Implemented for Task 3.1; release verification is partial because the
-full-lockfile audit still reports two RustSec advisories.**
+**Status: Implemented for Task 3.1.** The full-lockfile audit at that checkpoint
+reported two RustSec advisories; Task 10.1 later resolved both.
 
 - Added migration `0003_password_key_envelopes.sql` with one-to-one account ownership,
   foreign-key cascade, envelope/KDF metadata, timestamps, and exact PVPK v1 format
@@ -88,8 +89,9 @@ full-lockfile audit still reports two RustSec advisories.**
 
 ## Task 4 — Account recovery and recovery-key management
 
-**Status: Implemented. Release verification is partial and blocked by two
-dependency advisories; the final Clippy rerun was unavailable.**
+**Status: Implemented.** Release verification at the Task 4 checkpoint was
+partial because of two dependency advisories and unavailable Clippy; Task 10.1
+later resolved both.
 Recovery reset requires the saved key, preserves the original DEK and all profile
 ciphertext, creates PVPK for legacy accounts, and revokes sessions and cached keys.
 Rotation verifies the current password and replaces only PVRE. Both routes use
@@ -103,9 +105,8 @@ audit exposure and release status.
 
 ## Task 5 — Encrypted personal profile management
 
-**Status: Implemented. Release verification remains partial: `cargo audit` reports
-two dependency advisories, and the Clippy component is unavailable for the final
-verification run.**
+**Status: Implemented.** The Task 5 checkpoint had two audit advisories and no
+available Clippy component; Task 10.1 later resolved both verification blockers.
 
 - Reused the existing profile table and crypto v1; no migration or envelope-format
   change was needed.
@@ -135,9 +136,10 @@ checks, limitations, and dependency advisories.
 
 ## Task 6 — Dashboard, private search and encrypted profile organization
 
-**Status: Implemented with bounded, owner-scoped encrypted-payload processing.
-Production verification remains partial due to the same two dependency advisories
-and unavailable Clippy component.**
+**Status: Implemented with bounded, owner-scoped encrypted-payload processing.**
+The Task 6 checkpoint had two dependency advisories and unavailable Clippy;
+Task 10.1 later resolved both. Deployment still requires the staging and
+operational checks in the production checklist.
 
 - Added a dashboard API and responsive UI for profile/favorite/photo counts,
   category/tag organization, and recent profiles. Favorite changes use encrypted
@@ -182,10 +184,10 @@ changing owner-only CRUD or interpreting legacy `profile_shares` rows.
 - `cargo test --all-targets`: 138 passed, 0 failed, 1 ignored. Node API tests:
   11 passed. Mocked and isolated real-backend Chrome checks passed, including
   sharing preview, acceptance/read, revocation, and cleanup.
-- Release checks remain blocked: `cargo audit` reports two full-lockfile
-  advisories (`RUSTSEC-2026-0459` and `RUSTSEC-2023-0071`), and the Clippy
-  component is unavailable. See the [Task 7 report](TASK_07_IMPLEMENTATION_REPORT.md)
-  for exact details.
+- The Task 7 checkpoint's audit reported two full-lockfile advisories
+  (`RUSTSEC-2026-0459` and `RUSTSEC-2023-0071`), and Clippy was unavailable.
+  Task 10.1 resolved the findings; see the final Task 10 report for current
+  verification.
 
 ## Later tasks
 
@@ -216,6 +218,52 @@ workflows. No migrations or Task 8 dependencies were added.
   The full verification outcomes and benchmark measurements are recorded in
   [`TASK_08_IMPLEMENTATION_REPORT.md`](TASK_08_IMPLEMENTATION_REPORT.md).
 
-## Later tasks
+## Task 9 — Comprehensive security hardening and automated testing
 
-Tasks 9–10 remain separate work.
+**Status: PARTIAL PASS.** The security review and synthetic verification are
+complete for the current source scope. No confirmed application defect requiring
+a production-code change was found. A deterministic generated-input regression
+test was added for malformed JPEG/PNG/WebP-like photo data; it asserts that the
+decoder does not panic and successful output remains within normalized size and
+dimension limits. No dependency or migration was changed.
+
+- Reviewed authentication/session/vault-key boundaries, CSRF and Origin/Host
+  policy, request and content-type limits, owner-scoped profile/sharing routes,
+  photo decoding and normalization, portable/admin backup handling, response
+  caching/security headers, and logging for secret-bearing values.
+- Ran the root static-frontend regression using a fresh isolated Cargo target.
+  The initial reuse of an old target contained a stale embedded manifest path
+  into a deleted staging directory; the fresh-target run passed, and the
+  real-backend browser suite passed with the same fresh target.
+- `cargo fmt --all -- --check`, `cargo check --all-targets`, and
+  `cargo test --all-targets` passed; the final Rust suite had 151 passed,
+  0 failed, and 2 intentional timing benchmarks ignored.
+- Node syntax checks and Node API tests passed (12/12); mocked Chrome, isolated
+  real-backend Chrome, and the synthetic private-search benchmark passed.
+- At the Task 9 review point, `cargo audit` reported
+  `RUSTSEC-2026-0459` (`libsqlite3-sys 0.30.1`) and `RUSTSEC-2023-0071`
+  (`rsa 0.9.10`, optional SQLx MySQL lockfile path); Clippy was unavailable.
+- Task 10.1 applied the explicitly authorized SQLx 0.9.1 upgrade,
+  `libsqlite3-sys 0.39.0`, and the necessary API changes. `rsa 0.9.10` is no
+  longer in the SQLite-only lockfile. The current audit and Clippy both pass;
+  migrations remain unchanged.
+
+Task 10's production-readiness work and Task 10.1's compatibility remediation
+and final verification are recorded in
+[`TASK_10_IMPLEMENTATION_REPORT.md`](TASK_10_IMPLEMENTATION_REPORT.md).
+
+## Task 10 — Final production readiness
+
+**Status: Task 10.1 PASS — NOT READY FOR DEPLOYMENT.** Production deployment guidance,
+release packaging constraints, recovery/rollback procedures, and explicit
+server-side encryption boundaries are documented. The runtime now handles
+SIGTERM and Ctrl-C with Axum graceful shutdown. Task 10.1 applied SQLx 0.9.1
+after authorization and corrected the query-safety/API changes; no migration
+was added.
+
+The targeted dependency audit and Clippy blockers are resolved and all
+requested synthetic checks pass. Deployment remains gated on staging TLS,
+canonical-host/proxy and operational validation, permissions/monitoring review,
+and an installed-layout/rollback drill. Exact results are in
+[`TASK_10_IMPLEMENTATION_REPORT.md`](TASK_10_IMPLEMENTATION_REPORT.md). No
+service was deployed or restarted and Task 10 did not access configured data.

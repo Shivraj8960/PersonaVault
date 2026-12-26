@@ -9,8 +9,11 @@ backup/import, separate offline administrative SQLite backup/restore, and a loca
 SQLite database. Recovery can restore password unlock for legacy recovery-only
 accounts.
 
-The default development listener is `127.0.0.1:8001`. Do not expose this service to
-an untrusted network until the remaining production-readiness work is complete.
+The default development listener is `127.0.0.1:8001`. Do not expose this service
+to an untrusted network. Task 10.1 resolved the dependency-audit and Clippy
+blockers, but production is still **not ready for deployment** until the staging
+and operational checks in [Production deployment](docs/PRODUCTION_DEPLOYMENT.md)
+are completed.
 
 ## Requirements
 
@@ -73,8 +76,10 @@ automatically. See [Configuration](docs/CONFIGURATION.md) and the sanitized
 - The browser client uses same-origin requests and does not place passwords,
   session tokens, or recovery keys in Web Storage.
 
-These properties do **not** mean the application provides end-to-end encryption or
-zero-knowledge storage: the server unwraps DEKs during vault unlock and recovery.
+These properties describe **server-side encryption at rest**, not client-side or
+end-to-end encryption. The server receives passwords/recovery keys and unwraps
+DEKs; it can access profile/photo plaintext during authorized operations and
+backup/search processing. It does not provide zero-knowledge storage.
 See [Security](docs/SECURITY.md),
 [Authentication](docs/AUTHENTICATION.md), [Cryptography](docs/CRYPTOGRAPHY.md), and
 [Key management](docs/KEY_MANAGEMENT.md) for details.
@@ -85,10 +90,11 @@ From `server/`:
 
 ```sh
 cargo fmt --all -- --check
-cargo check --all-targets
-cargo test --all-targets
+cargo check --all-targets --locked
+cargo test --all-targets --locked
 cargo clippy --all-targets -- -D warnings
 cargo audit
+cargo build --release --locked
 ```
 
 From the repository root:
@@ -132,3 +138,6 @@ default `storage/persona.db` path.
 - [Task 7 implementation and verification](docs/TASK_07_IMPLEMENTATION_REPORT.md)
 - [Threat model](docs/THREAT_MODEL.md)
 - [Task 8 implementation report](docs/TASK_08_IMPLEMENTATION_REPORT.md)
+- [Task 9 implementation report](docs/TASK_09_IMPLEMENTATION_REPORT.md)
+- [Production deployment and release checklist](docs/PRODUCTION_DEPLOYMENT.md)
+- [Task 10 implementation report](docs/TASK_10_IMPLEMENTATION_REPORT.md)

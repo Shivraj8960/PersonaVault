@@ -168,20 +168,70 @@ development. Production use requires HTTPS termination and `PERSONAVAULT_COOKIE_
   authorized operational request. Treat artifacts and passphrase files as
   protected user data.
 
-## Dependency advisories
+## Dependency advisories and Task 10.1 remediation
 
-- `RUSTSEC-2026-0459` (`libsqlite3-sys 0.30.1`) remains an active SQLite runtime
-  advisory through SQLx and is a release blocker until a narrow compatible fix is
-  available and tested.
-- `RUSTSEC-2023-0071` (`rsa 0.9.10`) remains in the full lockfile through SQLx's
-  optional **MySQL** driver. Task 4 corrected the earlier attribution to PostgreSQL.
-  It is not part of the selected dependency graph, but the
-  full-lockfile audit still fails. No advisory was suppressed and no broad SQLx
-  upgrade was performed.
-- Clippy passed in the earlier Task 4 verification using the signed Parrot
-  backports package extracted under `/tmp/opencode`. That extraction was absent
-  for the final rerun; the Task 5 final check again found no Cargo `clippy`
-  subcommand. No system package or toolchain was replaced.
+The previously reported `RUSTSEC-2026-0459` (CVE-2026-119375) affected
+`libsqlite3-sys 0.30.1`; RustSec lists `>=0.39.0` as patched. The previously
+reported `RUSTSEC-2023-0071` (CVE-2023-49092) affected `rsa 0.9.10` in SQLx's
+optional MySQL lockfile graph. Both were reported by the Task 10 baseline audit.
+
+After explicit authorization in Task 10.1, the main project was upgraded to
+SQLx 0.9.1 and its lockfile resolved `libsqlite3-sys 0.39.0`. `rsa 0.9.10` is
+removed from the SQLite-only lockfile. No advisory was suppressed. The current
+audit result is recorded in `TASK_10_IMPLEMENTATION_REPORT.md`.
+
+The applied SQLx feature list is
+`runtime-tokio`, `tls-rustls-ring`, `sqlite-bundled`, `sqlite-unlock-notify`,
+`macros`, and `migrate` (retaining SQLx's current default features). Using
+`sqlite-bundled` rather than the SQLx 0.9.1 umbrella `sqlite` feature avoids
+turning on the newly separated SQLite deserialize and extension-loading APIs;
+`sqlite-unlock-notify` preserves the current unlock-notify behavior. The old
+combined `runtime-tokio-rustls` feature is not in SQLx 0.9.1.
+
+The applied manifest entry is:
+
+```toml
+sqlx = { version = "=0.9.1", features = [
+    "runtime-tokio",
+    "tls-rustls-ring",
+    "sqlite-bundled",
+    "sqlite-unlock-notify",
+    "macros",
+    "migrate",
+] }
+```
+
+The targeted lockfile resolution was:
+
+```sh
+cargo update -p sqlx --precise 0.9.1
+cargo update -p libsqlite3-sys --precise 0.39.0
+```
+
+This was a 0.x breaking upgrade, not a lockfile-only patch. SQLx 0.9 changes
+query APIs to require an explicit SQL-safety wrapper for non-static SQL strings.
+The Task 10 compatibility assessment found generated SQL in the sharing
+repository (built only from internal SQL fragments and static query text) and
+the synthetic rollback trigger in `server/src/app/tests/backups.rs`. These
+queries were manually reviewed and adapted with `sqlx::AssertSqlSafe(...)`;
+all user data remains in bind parameters. For the test's owned `String`, use
+`sqlx::AssertSqlSafe(trigger)` or `sqlx::AssertSqlSafe(trigger.as_str())`.
+`sqlx::AssertSqlSafe(&trigger)` does not compile because SQLx does not
+implement `SqlSafeStr` for `&String`.
+
+The application migration call (`sqlx::migrate!().run(&pool)`) compiled and all
+synthetic migration tests passed; no custom `Migrate` implementation is present.
+SQLx 0.9.1 also raises MSRV to Rust 1.94;
+the installed Rust 1.99.1 satisfies it, but older downstream toolchains may not.
+The applied lockfile selected `libsqlite3-sys 0.39.0` and removed `rsa 0.9.10`;
+with the applied SQLite features, `rsa` is not selected at all.
+SQLx 0.9.1's separate optional `mysql-rsa` feature accepts patched stable
+`rsa 0.10.0`, but that feature is not enabled by this app. Therefore do not run
+`cargo update -p rsa` for the applied SQLite-only graph: the package is absent.
+Task 9 and the initial Task 10 assessment left SQLx unchanged. Task 10.1 applied
+the authorized upgrade and retained the graceful-shutdown Tokio signal feature.
+Migrations `0001`–`0005` remain immutable. The final compatibility, test, audit,
+and Clippy results are recorded in `TASK_10_IMPLEMENTATION_REPORT.md`.
 
 ## Logging and error handling
 

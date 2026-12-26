@@ -606,15 +606,17 @@ pub async fn update(
         .map_err(|_| profile_unavailable())?;
     let replaced = records::replace_if_current(
         &state.db,
-        &owner.id,
-        &id,
-        &old.ciphertext,
-        &old.nonce,
-        old.crypto_version,
-        &encrypted.ciphertext,
-        &encrypted.nonce,
-        encrypted.crypto_version,
-        &timestamp,
+        records::ProfileReplacement {
+            owner_id: &owner.id,
+            profile_id: &id,
+            expected_ciphertext: &old.ciphertext,
+            expected_nonce: &old.nonce,
+            expected_crypto_version: old.crypto_version,
+            ciphertext: &encrypted.ciphertext,
+            nonce: &encrypted.nonce,
+            crypto_version: encrypted.crypto_version,
+            updated_at: &timestamp,
+        },
     )
     .await
     .map_err(|_| {
@@ -703,15 +705,17 @@ pub async fn set_favorite(
         .map_err(|_| profile_unavailable())?;
     let replaced = records::replace_if_current(
         &state.db,
-        &owner.id,
-        &id,
-        &old.ciphertext,
-        &old.nonce,
-        old.crypto_version,
-        &encrypted.ciphertext,
-        &encrypted.nonce,
-        encrypted.crypto_version,
-        &timestamp,
+        records::ProfileReplacement {
+            owner_id: &owner.id,
+            profile_id: &id,
+            expected_ciphertext: &old.ciphertext,
+            expected_nonce: &old.nonce,
+            expected_crypto_version: old.crypto_version,
+            ciphertext: &encrypted.ciphertext,
+            nonce: &encrypted.nonce,
+            crypto_version: encrypted.crypto_version,
+            updated_at: &timestamp,
+        },
     )
     .await
     .map_err(|_| {

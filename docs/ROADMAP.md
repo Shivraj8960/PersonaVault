@@ -1,7 +1,9 @@
 # Roadmap
 
-The product plan has ten tasks. Tasks 1–7 are implemented within their documented
-scopes; dependency-security release verification is still blocked.
+The product plan has ten tasks. Tasks 1–9 are implemented or reviewed within
+their documented scopes. Task 10 and the targeted Task 10.1 release-blocker
+remediation are complete within scope; production deployment still requires the
+documented staging and operational checks.
 
 1. **Architecture, foundation and core implementation** — foundational modules,
    validated configuration, database setup, API/security middleware, frontend
@@ -36,9 +38,16 @@ scopes; dependency-security release verification is still blocked.
    disaster recovery. See `BACKUP_RECOVERY.md` and
    `TASK_08_IMPLEMENTATION_REPORT.md`.
 9. **Comprehensive security hardening and automated testing** — broader threat
-   modeling, fuzz/property testing, security tests, and dependency review.
-10. **Production readiness, deployment configuration and documentation** — secure
-    operational deployment, monitoring, recovery procedures, and release docs.
+   modeling, deterministic generated-input security testing, security tests, and
+   dependency review. Status: review and tests complete for current source scope;
+   dependency remediation was completed under the authorized Task 10.1 SQLx
+   0.9.1 upgrade; see the final Task 10 report.
+10. **Production readiness, deployment configuration and documentation** — the
+    production assessment, deployment/recovery templates, reproducible build
+    guidance, and graceful-shutdown handling are complete within scope. Status:
+    **Task 10.1 PASS / NOT READY FOR DEPLOYMENT**; see
+    [`TASK_10_IMPLEMENTATION_REPORT.md`](TASK_10_IMPLEMENTATION_REPORT.md).
 
-Tasks 9–10 remain planned. Task 6 added no profile schema change; Task 7's sharing
-data is isolated in additive migrations and does not reuse legacy share rows.
+Task 6 added no profile schema change; Task 7's sharing data is isolated in
+additive migrations and does not reuse legacy share rows. Tasks 9–10 did not
+change historical migrations.

@@ -21,10 +21,11 @@ Backend commands run from `server/`:
 ```sh
 cargo fmt --all
 cargo fmt --all -- --check
-cargo check --all-targets
-cargo test --all-targets
+cargo check --all-targets --locked
+cargo test --all-targets --locked
 cargo clippy --all-targets -- -D warnings
 cargo audit
+cargo build --release --locked
 ```
 
 Frontend and diff checks run from the repository root:
@@ -44,6 +45,20 @@ node --test frontend/tests/*.test.cjs
 node frontend/tests/browser-smoke.mjs
 node frontend/tests/backend-browser-integration.mjs
 node frontend/tests/private-search-benchmark.mjs
+```
+
+When validating a copied or relocated checkout, use a fresh Cargo target
+directory, for example
+`CARGO_TARGET_DIR=/tmp/opencode/personavault-task9-target`. Rust build artifacts
+can embed the original `CARGO_MANIFEST_DIR` for migration and frontend paths;
+reusing artifacts from a different staging path can cause false static-file
+failures. Set the same variable when running the real-backend browser test so
+its spawned `cargo run` uses the fresh build:
+
+```sh
+CARGO_TARGET_DIR=/tmp/opencode/personavault-task9-target cargo check --all-targets
+CARGO_TARGET_DIR=/tmp/opencode/personavault-task9-target cargo test --all-targets
+CARGO_TARGET_DIR=/tmp/opencode/personavault-task9-target node frontend/tests/backend-browser-integration.mjs
 ```
 
 The default Rust test run reports two ignored tests. Both are intentional,
@@ -84,6 +99,19 @@ Foundation database tests create uniquely named synthetic database files beneath
 the operating system temporary directory and remove them after each test. They do
 not use `storage/persona.db`, `backups/`, or files in the repository's protected
 data directories.
+
+For a reproducible release candidate, use the checked-in `server/Cargo.lock` and
+build the binary with `cargo build --release --locked` from `server/`. The runtime
+currently serves `frontend/` using a path derived from compile-time
+`CARGO_MANIFEST_DIR`; the binary is not fully relocatable. Build from the intended
+installation tree and retain its `frontend/` directory at that same tree-relative
+location. See [Production deployment](PRODUCTION_DEPLOYMENT.md) for a staged
+layout, systemd/reverse-proxy examples, rollback, and the release checklist.
+Release builds and deployment artifacts should be produced only after
+`cargo audit` and `cargo clippy --all-targets -- -D warnings` pass. The current
+checkout passes both checks following the Task 10.1 remediation; see the Task 10
+report for results. A production rollout still requires the documented staging
+and operational checks.
 
 The browser smoke test runs the installed headless Chrome with a unique temporary
 profile and an isolated local HTTP server whose account/vault/profile/sharing/

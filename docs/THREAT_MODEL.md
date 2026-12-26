@@ -105,8 +105,27 @@ of compiler/runtime/backend copies.
   migrate. There is no administrator override or email-based reset.
 - The built-in HTTP server is not TLS. Production requires reviewed HTTPS termination
   and `PERSONAVAULT_COOKIE_SECURE=true`.
+- This is server-side encryption at rest, not client-side/end-to-end encryption:
+  the browser sends passwords and recovery keys to the service, and the Rust
+  process unwraps the DEK and handles profile/photo plaintext during authorized
+  unlocked operations. A compromised server, host, TLS terminator, or same-origin
+  browser execution can observe those values while in use.
+- The application has no configurable trusted-origin or public-host allowlist.
+  Mutating requests with an Origin are checked against the Host header, and
+  recovery additionally requires the scheme implied by `PERSONAVAULT_COOKIE_SECURE`.
+  Enforce the public Host allowlist at the HTTPS proxy and pass a fixed canonical
+  Host upstream; do not rely on forwarded headers, which the application does not
+  trust. Behind a single reverse proxy, TCP-peer-based application rate limits see
+  the proxy as the peer, so deploy per-client edge rate limits as appropriate.
+- SIGTERM and Ctrl-C now request Axum graceful shutdown and draining of in-flight
+  HTTP work. The service manager must still bound the drain with a stop timeout;
+  a forced kill after that timeout can interrupt a request.
 - Rate limits and vault-key state are process-local. Multi-worker operation needs
   shared/affinity behavior and a separately reviewed threat model.
-- `RUSTSEC-2026-0459` affects the active SQLite dependency; `RUSTSEC-2023-0071`
-  remains in the full optional dependency graph. Both leave `cargo audit` nonzero
-  and are release blockers pending narrow remediation/reassessment.
+- The Task 10 baseline audit reported `RUSTSEC-2026-0459` for
+  `libsqlite3-sys 0.30.1` and `RUSTSEC-2023-0071` for `rsa 0.9.10` in the
+  optional MySQL lockfile graph. In Task 10.1, after explicit authorization,
+  SQLx was upgraded to 0.9.1, `libsqlite3-sys` to 0.39.0, and the unused RSA
+  package was removed from the SQLite-only lockfile. The current audit result
+  and compatibility risks are recorded in `TASK_10_IMPLEMENTATION_REPORT.md`;
+  no finding was suppressed.

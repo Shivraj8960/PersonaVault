@@ -268,7 +268,7 @@ pub fn validate_input(
     }
     for link in &mut input.social.other {
         trim_required(&mut link.label, 80)?;
-        validate_url(&mut link.url)?;
+        validate_url(&link.url)?;
     }
 
     trim_optional(&mut input.personal.relationship_category, 64)?;
@@ -407,7 +407,7 @@ pub fn validate_stored_fields(fields: &ProfileFields) -> Result<(), ProfileValid
 }
 
 fn normalize_list(
-    values: &mut Vec<String>,
+    values: &mut [String],
     max_items: usize,
     max_chars: usize,
 ) -> Result<(), ProfileValidationError> {
@@ -533,7 +533,7 @@ fn valid_phone(value: &str) -> bool {
     (3..=24).contains(&digits)
 }
 
-fn normalize_date(value: &mut String, allow_future: bool) -> Result<(), ProfileValidationError> {
+fn normalize_date(value: &mut str, allow_future: bool) -> Result<(), ProfileValidationError> {
     let Some((year, month, day)) = parse_date(value) else {
         return Err(ProfileValidationError::Invalid);
     };
