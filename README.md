@@ -1,5 +1,7 @@
 # PERSONA Vault
 
+**Author and maintainer** · [Shivraj Singh (@Shivraj8960)](https://github.com/Shivraj8960)
+
 PERSONA Vault is a self-hosted personal information vault foundation. The current
 implementation provides account registration and sign-in, server-side sessions,
 password-wrapped account-key persistence, session-bound vault unlock/lock, password
