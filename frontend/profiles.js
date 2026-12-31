@@ -64,6 +64,57 @@
     }
   }
 
+
+  // vCard 4.0 export contains only fields the user explicitly chooses to download.
+  function escapeVCardText(value) {
+    return String(value).replace(/\r\n?/g, "\n")
+      .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
+      .replace(/\\/g, "\\\\").replace(/\n/g, "\\n")
+      .replace(/;/g, "\\;").replace(/,/g, "\\,");
+  }
+
+  function foldVCardLine(line) {
+    const encoder = new TextEncoder();
+    let result = "";
+    let bytes = 0;
+    for (const character of line) {
+      const size = encoder.encode(character).length;
+      if (bytes + size > 75) {
+        result += "\r\n ";
+        bytes = 1;
+      }
+      result += character;
+      bytes += size;
+    }
+    return result;
+  }
+
+  function formatVCard(profile) {
+    const basic = profile?.basic || {};
+    const contact = profile?.contact || {};
+    const professional = profile?.professional || {};
+    const name = typeof basic.full_name === "string" ? basic.full_name.trim() : "";
+    if (!name) throw new Error("A contact name is required.");
+    const lines = ["BEGIN:VCARD", "VERSION:4.0", "FN:" + escapeVCardText(name)];
+    const add = (property, value) => {
+      if (typeof value === "string" && value.trim()) {
+        lines.push(property + ":" + escapeVCardText(value.trim()));
+      }
+    };
+    for (const email of Array.isArray(contact.email_addresses) ? contact.email_addresses : []) {
+      add("EMAIL", email);
+    }
+    for (const phone of Array.isArray(contact.phone_numbers) ? contact.phone_numbers : []) {
+      add("TEL;VALUE=text", phone);
+    }
+    add("ORG", professional.organization);
+    add("TITLE", professional.job_title);
+    const website = safeExternalUrl(contact.personal_website);
+    if (website) lines.push("URL:" + website);
+    lines.push("END:VCARD");
+    return lines.map(foldVCardLine).join("\r\n") + "\r\n";
+  }
+
   function listLines(value) {
     return String(value || "")
       .split(/\r?\n/)
@@ -751,6 +802,32 @@
       actions.append(edit, favorite, share, remove);
       detailContent.append(actions);
 
+      const exportPanel = textElement("details", "contact-export");
+      exportPanel.append(textElement("summary", "", "Export contact (.vcf)"));
+      exportPanel.append(textElement("p", "", "Downloads an unencrypted contact file with the name, phone numbers, email addresses, organization, job title and website. Keep the file private."));
+      const download = textElement("button", "button button-secondary", "Download contact file");
+      download.type = "button";
+      download.addEventListener("click", () => {
+        if (!state.active || state.mode !== "detail" || state.current !== profile) return;
+        try {
+          const blob = new root.Blob([formatVCard(profile)], { type: "text/vcard;charset=utf-8" });
+          const url = root.URL.createObjectURL(blob);
+          const link = root.document.createElement("a");
+          link.href = url;
+          link.download = "persona-contact.vcf";
+          root.document.body.append(link);
+          try { link.click(); } finally {
+            link.remove();
+            root.setTimeout(() => root.URL.revokeObjectURL(url), 1000);
+          }
+          setMessage("Contact download requested. The file is unencrypted.");
+        } catch (_error) {
+          setMessage("The contact file could not be downloaded.", true);
+        }
+      });
+      exportPanel.append(download);
+      detailContent.append(exportPanel);
+
       const contact = profile.contact || {};
       const professional = profile.professional || {};
       const social = profile.social || {};
@@ -1267,5 +1344,6 @@
     });
   }
 
+  if (typeof module === "object" && module.exports) module.exports = { formatVCard };
   root.PersonaProfiles = Object.freeze({ create });
 })(globalThis);

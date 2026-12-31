@@ -9,19 +9,20 @@ on:
       - .github/workflows/container.yml
       - server/**
       - frontend/**
-  push:
-    branches: [main]
-    paths:
-      - Dockerfile
-      - .dockerignore
-      - .github/workflows/container.yml
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing version tag pointing to the main commit (for example v0.2.0-rc.1)
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 jobs:
   verify:
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -30,13 +31,19 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Verify release source
-        run: git diff --exit-code v0.1.0-rc.1 HEAD -- server frontend
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
+          test "${#RELEASE_TAG}" -le 129
+          test "$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")" = "$(git rev-parse HEAD)"
       - name: Build image
         run: |
           docker build --pull \
             --label "org.opencontainers.image.source=https://github.com/Shivraj8960/PersonaVault" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            --label "org.opencontainers.image.version=0.1.0-rc.1" \
+            --label "org.opencontainers.image.version=${RELEASE_TAG:-development}" \
             --label "org.opencontainers.image.licenses=MIT" \
             -t personavault:verified .
       - name: Smoke test isolated container
@@ -68,13 +75,13 @@ jobs:
           ignore-unfixed: true
           exit-code: '1'
       - name: Save verified image for publication
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch'
         run: |
           docker save personavault:verified | gzip -n > "$RUNNER_TEMP/personavault-image.tar.gz"
           cd "$RUNNER_TEMP"
           sha256sum personavault-image.tar.gz > image.sha256
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: verified-container
           path: |
@@ -85,7 +92,7 @@ jobs:
 
   publish:
     needs: verify
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -98,13 +105,14 @@ jobs:
       - name: Publish verified image to GHCR
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
         shell: bash
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/container"
           sha256sum --check image.sha256
           gzip -dc personavault-image.tar.gz | docker load
-          image=ghcr.io/shivraj8960/personavault:0.1.0-rc.1
+          image="ghcr.io/shivraj8960/personavault:${RELEASE_TAG#v}"
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
           if docker manifest inspect "$image" >/dev/null 2>&1; then

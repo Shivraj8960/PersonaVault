@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore the PERSONA Vault self-hosted encrypted address book using synthetic demo profiles.">
+  <link rel="canonical" href="https://shivraj8960.github.io/PersonaVault/">
+  <meta property="og:title" content="PERSONA Vault — Interactive showcase">
+  <meta property="og:description" content="Explore a self-hosted encrypted contact workspace with fictional profiles.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://shivraj8960.github.io/PersonaVault/">
+  <title>PERSONA Vault — Interactive showcase</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="demo.js" defer></script>
+</head>
+<body>
+  <header class="top"><a class="brand" href="./"><span class="mark">P</span> PERSONA <b>Vault</b></a>
+    <a class="repo" href="https://github.com/Shivraj8960/PersonaVault">View on GitHub ↗</a></header>
+  <main>
+    <section class="hero">
+      <div class="eyebrow"><span class="dot"></span> INTERACTIVE SHOWCASE</div>
+      <h1>Your contacts, under your control.</h1>
+      <p>Explore a self-hosted address book with encrypted profiles, private search, consented sharing and portable backups.</p>
+      <div class="links">
+        <a class="primary" href="https://github.com/Shivraj8960/PersonaVault/releases/tag/v0.1.0-rc.1">Get the release ↗</a>
+        <a class="secondary" href="https://github.com/Shivraj8960/PersonaVault/blob/main/docs/CONTAINER.md">Docker setup ↗</a>
+      </div>
+    </section>
+    <section class="showcase" aria-labelledby="demo-title">
+      <div class="bar"><div><span class="eyebrow">SANDBOX</span><h2 id="demo-title">Explore the collection</h2></div>
+        <span class="badge">Synthetic data only</span></div>
+      <p class="hint">This interactive illustration runs entirely in your browser. It never connects to a vault or saves changes.</p>
+      <div class="toolbar">
+        <label for="query">Search profiles <input id="query" type="search" placeholder="Name, role or tag" autocomplete="off"></label>
+        <label class="check"><input id="favorites" type="checkbox"> Favorites only</label>
+      </div>
+      <p id="count" class="count" role="status" aria-live="polite"></p>
+      <div class="layout">
+        <div id="cards" class="cards" aria-label="Synthetic profiles"></div>
+        <aside id="detail" class="detail" aria-label="Selected synthetic profile"></aside>
+      </div>
+      <button id="reset" class="secondary" type="button">Reset demo</button>
+    </section>
+    <section class="features" aria-label="Project highlights">
+      <article><span>01 / OWNERSHIP</span><h3>Self-hosted</h3><p>Run the Rust and SQLite service on infrastructure you control.</p></article>
+      <article><span>02 / SECURITY</span><h3>Encryption at rest</h3><p>Profiles are encrypted on the server. The server can decrypt them during authorized operations.</p></article>
+      <article><span>03 / PORTABILITY</span><h3>Take your data</h3><p>Export encrypted profile backups and restore them into another vault.</p></article>
+    </section>
+  </main>
+  <footer>PERSONA Vault · MIT license · Maintained by <a href="https://github.com/Shivraj8960">Shivraj Singh</a></footer>
+</body>
+</html>

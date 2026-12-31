@@ -1,0 +1,58 @@
+name: Publish interactive showcase
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - site/**
+      - .github/workflows/showcase.yml
+  push:
+    branches: [main]
+    paths:
+      - site/**
+      - .github/workflows/showcase.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    permissions:
+      contents: read
+      pages: read
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify and prepare static showcase
+        run: |
+          node --check site/demo.js
+          node --test site/demo.test.cjs
+          mkdir -p "$RUNNER_TEMP/showcase"
+          cp site/index.html site/styles.css site/demo.js "$RUNNER_TEMP/showcase/"
+      - uses: actions/configure-pages@v5
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: ${{ runner.temp }}/showcase
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: verify
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy showcase
+        id: deployment
+        uses: actions/deploy-pages@v4

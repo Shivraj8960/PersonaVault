@@ -518,6 +518,33 @@ async function main() {
       true,
       "normalized photo should render in the profile detail",
     );
+    const contactDownload = await evaluate(`(async () => {
+      const panel = document.querySelector('#profile-detail-content .contact-export');
+      if (!panel) throw new Error('Contact export is missing');
+      panel.open = true;
+      const create = URL.createObjectURL;
+      const click = HTMLAnchorElement.prototype.click;
+      let blob, filename;
+      URL.createObjectURL = function (value) { blob = value; return create.call(URL, value); };
+      HTMLAnchorElement.prototype.click = function () {
+        if (this.download) filename = this.download;
+        else click.call(this);
+      };
+      try {
+        panel.querySelector('button').click();
+        return { filename, type: blob?.type, text: blob ? await blob.text() : '' };
+      } finally {
+        URL.createObjectURL = create;
+        HTMLAnchorElement.prototype.click = click;
+        panel.open = false;
+      }
+    })()`);
+    assert.equal(contactDownload.filename, "persona-contact.vcf");
+    assert.ok(contactDownload.type.startsWith("text/vcard"));
+    assert.ok(contactDownload.text.includes("FN:Real Backend Synthetic Person"));
+    assert.ok(contactDownload.text.includes("EMAIL:person@example.test"));
+    assert.ok(!contactDownload.text.includes(privateProfileMarker));
+    assert.ok(!contactDownload.text.includes("1990-02-28"));
     let realProfileList = await profileList();
     assert.equal(realProfileList.items.length, 1);
     assert.equal(realProfileList.items[0].favorite, true);
