@@ -1,0 +1,66 @@
+name: Release candidate package
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-and-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install Rust checks
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+          rustup default stable
+      - name: Verify Rust
+        working-directory: server
+        run: |
+          cargo fmt --all -- --check
+          cargo check --locked --all-targets
+          cargo test --locked --all-targets
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo build --release --locked
+      - name: Verify frontend
+        run: |
+          node --test frontend/tests/*.test.cjs
+          for file in frontend/*.js frontend/tests/*.mjs frontend/tests/*.cjs; do
+            node --check "$file"
+          done
+      - name: Check dependency advisories
+        working-directory: server
+        run: |
+          cargo install cargo-audit --version 0.23.0 --locked
+          cargo audit
+      - name: Verify isolated browser and relocated release
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+        run: |
+          node frontend/tests/browser-smoke.mjs
+          node frontend/tests/backend-browser-integration.mjs --relocated-release
+      - name: Create source archive
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/package"
+          git archive --format=tar --prefix=personavault/ HEAD LICENSE README.md .env.example .gitignore docs frontend server/Cargo.toml server/Cargo.lock server/src server/migrations | gzip -n > "$RUNNER_TEMP/package/personavault-source.tar.gz"
+          git rev-parse HEAD > "$RUNNER_TEMP/package/SOURCE_COMMIT"
+          cd "$RUNNER_TEMP/package"
+          sha256sum personavault-source.tar.gz > SHA256SUMS
+          sha256sum --check SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: personavault-source-${{ github.sha }}
+          path: ${{ runner.temp }}/package/
+          retention-days: 7
+          if-no-files-found: error

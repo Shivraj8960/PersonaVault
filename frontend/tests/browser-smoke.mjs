@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { checkDashboard } from "./portable-release.mjs";
 
 const root = new URL("../", import.meta.url);
 const chromeBinary = process.env.CHROME_BIN || "/usr/bin/google-chrome";
@@ -730,10 +732,15 @@ function connectDevTools(socketUrl) {
 
 async function main() {
   const port = await waitForServer();
-  const profile = await mkdtemp("/tmp/opencode/personavault-chrome-");
+  const profile = await mkdtemp(join(tmpdir(), "personavault-chrome-"));
   let chrome;
   let devTools;
   try {
+    await checkDashboard(port);
+    if (process.argv.includes("--assets-only")) {
+      console.log("Mock dashboard HTTP checks passed.");
+      return;
+    }
     chrome = spawn(
       chromeBinary,
       [

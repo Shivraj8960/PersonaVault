@@ -2,6 +2,7 @@ pub mod app;
 pub mod config;
 pub mod db;
 pub mod error;
+mod frontend;
 pub mod health;
 pub mod repositories;
 pub mod security;

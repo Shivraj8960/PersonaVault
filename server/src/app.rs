@@ -12,10 +12,9 @@ use axum::{
     routing::{get, patch, post},
 };
 use serde::Serialize;
-use std::{net::SocketAddr, path::PathBuf};
-use tower_http::services::ServeDir;
+use std::net::SocketAddr;
 
-pub fn build_router(state: AppState, frontend_directory: PathBuf) -> Router {
+pub fn build_router(state: AppState) -> Router {
     let api = Router::new()
         .route("/health", get(health::health))
         .route("/csrf", get(security::csrf::get_csrf_token))
@@ -156,13 +155,8 @@ pub fn build_router(state: AppState, frontend_directory: PathBuf) -> Router {
         .method_not_allowed_fallback(api_method_not_allowed)
         .with_state(state.clone());
 
-    Router::new()
+    crate::frontend::routes()
         .nest("/api", api)
-        .nest_service(
-            "/static",
-            ServeDir::new(frontend_directory.clone()).append_index_html_on_directories(true),
-        )
-        .fallback_service(ServeDir::new(frontend_directory).append_index_html_on_directories(true))
         .layer(DefaultBodyLimit::max(state.config.max_request_body_bytes()))
         .layer(middleware::from_fn_with_state(
             state.clone(),
@@ -472,12 +466,11 @@ mod tests {
             let pool = db::initialize(&config)
                 .await
                 .expect("isolated synthetic database should initialize");
-            let frontend_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../frontend");
             let state = AppState::new(pool.clone(), config);
             let csrf_secret = state.csrf_secret.clone();
             let kdf_slots = state.kdf_slots.clone();
             let vault_keys = state.vault_keys.clone();
-            let router = build_router(state, frontend_directory);
+            let router = build_router(state);
 
             Self {
                 router,
@@ -2366,6 +2359,50 @@ mod tests {
         assert_eq!(session_count, 1);
 
         test_app.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn bundled_assets_preserve_headers_and_only_serve_public_files() {
+        let app = TestApplication::new(1024).await;
+        for (uri, mime, cache) in [
+            ("/", "text/html", "no-store"),
+            ("/static/index.html", "text/html", "no-store"),
+            ("/static/styles.css", "text/css", "no-cache"),
+            ("/static/app.js?v=2", "text/javascript", "no-cache"),
+            ("/app.js", "text/javascript", "no-cache"),
+        ] {
+            let request = Request::get(uri).body(Body::empty()).unwrap();
+            let response = app.send(request).await;
+            assert_eq!(response.status(), StatusCode::OK, "{uri}");
+            let headers = response.headers();
+            assert!(headers[CONTENT_TYPE].to_str().unwrap().starts_with(mime));
+            assert_eq!(headers[CACHE_CONTROL], cache);
+            assert_eq!(headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
+            assert!(headers.contains_key(header::CONTENT_SECURITY_POLICY));
+            let body = to_bytes(response.into_body(), 1024 * 1024).await.unwrap();
+            assert!(!body.is_empty());
+        }
+
+        for uri in [
+            "/static/tests/api.test.cjs",
+            "/tests/browser-smoke.mjs",
+            "/static/.env",
+            "/static/missing.js",
+        ] {
+            let request = Request::get(uri).body(Body::empty()).unwrap();
+            assert_eq!(app.send(request).await.status(), StatusCode::NOT_FOUND);
+        }
+
+        let head = Request::head("/static/api.js").body(Body::empty()).unwrap();
+        let response = app.send(head).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert!(to_bytes(response.into_body(), 0).await.unwrap().is_empty());
+        let post = Request::post("/static/app.js").body(Body::empty()).unwrap();
+        assert_eq!(
+            app.send(post).await.status(),
+            StatusCode::METHOD_NOT_ALLOWED
+        );
+        app.cleanup().await;
     }
 
     #[tokio::test]
