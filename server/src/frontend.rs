@@ -10,11 +10,19 @@ const CSS: &str = "text/css; charset=utf-8";
 const JS: &str = "text/javascript; charset=utf-8";
 
 const ASSETS: &[(&str, &str, &str)] = &[
-    ("index.html", HTML, include_str!("../../frontend/index.html")),
+    (
+        "index.html",
+        HTML,
+        include_str!("../../frontend/index.html"),
+    ),
     ("styles.css", CSS, include_str!("../../frontend/styles.css")),
     ("config.js", JS, include_str!("../../frontend/config.js")),
     ("api.js", JS, include_str!("../../frontend/api.js")),
-    ("profiles.js", JS, include_str!("../../frontend/profiles.js")),
+    (
+        "profiles.js",
+        JS,
+        include_str!("../../frontend/profiles.js"),
+    ),
     ("sharing.js", JS, include_str!("../../frontend/sharing.js")),
     ("backups.js", JS, include_str!("../../frontend/backups.js")),
     ("app.js", JS, include_str!("../../frontend/app.js")),

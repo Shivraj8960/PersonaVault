@@ -2398,7 +2398,10 @@ mod tests {
         assert_eq!(response.status(), StatusCode::OK);
         assert!(to_bytes(response.into_body(), 0).await.unwrap().is_empty());
         let post = Request::post("/static/app.js").body(Body::empty()).unwrap();
-        assert_eq!(app.send(post).await.status(), StatusCode::METHOD_NOT_ALLOWED);
+        assert_eq!(
+            app.send(post).await.status(),
+            StatusCode::METHOD_NOT_ALLOWED
+        );
         app.cleanup().await;
     }
 
