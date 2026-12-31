@@ -1,0 +1,115 @@
+name: Verify and publish container
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - .github/workflows/container.yml
+      - server/**
+      - frontend/**
+  push:
+    branches: [main]
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - .github/workflows/container.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify release source
+        run: git diff --exit-code v0.1.0-rc.1 HEAD -- server frontend
+      - name: Build image
+        run: |
+          docker build --pull \
+            --label "org.opencontainers.image.source=https://github.com/Shivraj8960/PersonaVault" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=0.1.0-rc.1" \
+            --label "org.opencontainers.image.licenses=MIT" \
+            -t personavault:verified .
+      - name: Smoke test isolated container
+        shell: bash
+        run: |
+          set -euo pipefail
+          id=$(docker run -d --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --tmpfs /var/lib/personavault:rw,nosuid,nodev,uid=10001,gid=10001,mode=0700 \
+            -p 127.0.0.1::8001 personavault:verified)
+          trap 'docker logs "$id"; docker rm -f "$id" >/dev/null' EXIT
+          address=$(docker port "$id" 8001/tcp)
+          for i in $(seq 1 60); do
+            if curl -fsS "http://$address/api/health" > /tmp/personavault-health.json; then break; fi
+            sleep 1
+          done
+          grep -q '"status":"ok"' /tmp/personavault-health.json
+          curl -fsS "http://$address/" > /tmp/personavault-index.html
+          grep -q 'PERSONA Vault' /tmp/personavault-index.html
+          curl -fsS "http://$address/static/app.js" >/dev/null
+          test "$(docker exec "$id" id -u)" = 10001
+          docker stop --time 30 "$id" >/dev/null
+          test "$(docker inspect -f '{{.State.ExitCode}}' "$id")" = 0
+      - name: Scan container vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: personavault:verified
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Save verified image for publication
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        run: |
+          docker save personavault:verified | gzip -n > "$RUNNER_TEMP/personavault-image.tar.gz"
+          cd "$RUNNER_TEMP"
+          sha256sum personavault-image.tar.gz > image.sha256
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        with:
+          name: verified-container
+          path: |
+            ${{ runner.temp }}/personavault-image.tar.gz
+            ${{ runner.temp }}/image.sha256
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-container
+          path: ${{ runner.temp }}/container
+      - name: Publish verified image to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/container"
+          sha256sum --check image.sha256
+          gzip -dc personavault-image.tar.gz | docker load
+          image=ghcr.io/shivraj8960/personavault:0.1.0-rc.1
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
+          if docker manifest inspect "$image" >/dev/null 2>&1; then
+            echo "Version already exists; refusing to overwrite it." >&2
+            exit 1
+          fi
+          docker tag personavault:verified "$image"
+          docker push "$image"
