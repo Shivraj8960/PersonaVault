@@ -1,21 +1,19 @@
 # PERSONA Vault
 
-**Author and maintainer** · [Shivraj Singh (@Shivraj8960)](https://github.com/Shivraj8960) · [Contributors](#contributors)
+**A self-hosted, encrypted contact workspace.**
 
-PERSONA Vault is a self-hosted personal information vault foundation. The current
-implementation provides account registration and sign-in, server-side sessions,
-password-wrapped account-key persistence, session-bound vault unlock/lock, password
-change, recovery-key password reset and rotation, encrypted profile CRUD, a
-private encrypted-payload dashboard/search, encrypted portable profile
-backup/import, separate offline administrative SQLite backup/restore, and a local
-SQLite database. Recovery can restore password unlock for legacy recovery-only
-accounts.
+[Shivraj Singh (@Shivraj8960)](https://github.com/Shivraj8960) · [Contributors](#contributors) · [MIT license](LICENSE)
 
-The default development listener is `127.0.0.1:8001`. Do not expose this service
-to an untrusted network. Task 10.1 resolved the dependency-audit and Clippy
-blockers, but production is still **not ready for deployment** until the staging
-and operational checks in [Production deployment](docs/PRODUCTION_DEPLOYMENT.md)
-are completed.
+Organize contact profiles, search privately, share snapshots with consent and move data using encrypted backups. Built with Rust, Axum, SQLite and vanilla JavaScript.
+
+![Illustration of the collection with fictional profiles](docs/assets/overview.svg)
+
+## Explore
+
+- [Interactive showcase](https://shivraj8960.github.io/PersonaVault/) uses fictional data and runs in your browser.
+- [Download the prerelease](https://github.com/Shivraj8960/PersonaVault/releases/tag/v0.1.0-rc.1) or [run the container](docs/CONTAINER.md).
+- [Scaling considerations](docs/SCALING.md) · [Community launch guide](docs/COMMUNITY_LAUNCH.md)
+- [Contribute](CONTRIBUTING.md) or [report a bug](https://github.com/Shivraj8960/PersonaVault/issues/new/choose).
 
 ## Requirements
 
@@ -27,7 +25,7 @@ are completed.
 
 ```sh
 cd server
-cargo run
+cargo run --locked --bin personavault
 ```
 
 Open <http://127.0.0.1:8001>. By default, SQLite is created at
@@ -38,6 +36,8 @@ at application startup. Do not point development or tests at a production databa
 Configuration is read from environment variables; `.env` files are not loaded
 automatically. See [Configuration](docs/CONFIGURATION.md) and the sanitized
 [`.env.example`](.env.example).
+
+The current development branch also supports [local contact export](docs/CONTACT_EXPORT.md). This unencrypted download is not included in the rc.1 image.
 
 ## Current security properties
 

@@ -1364,3 +1364,21 @@ dialog .profile-form-actions {
     animation-iteration-count: 1 !important;
   }
 }
+
+
+.contact-export {
+  margin-block: 1rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.contact-export summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.contact-export p {
+  color: var(--muted);
+  line-height: 1.5;
+}
