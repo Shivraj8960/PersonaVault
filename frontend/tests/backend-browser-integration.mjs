@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
+import { buildRelocatedRelease, checkDashboard } from "./portable-release.mjs";
 
 const testDirectory = fileURLToPath(new URL(".", import.meta.url));
 const serverDirectory = resolve(testDirectory, "../../server");
@@ -214,9 +216,8 @@ async function postWithSession(port, sessionCookie, path, body) {
 }
 
 async function main() {
-  const port = await reservePort();
-  const directory = await mkdtemp("/tmp/opencode/personavault-backend-test-");
-  const profile = await mkdtemp("/tmp/opencode/personavault-chrome-backend-");
+  const directory = await mkdtemp(join(tmpdir(), "personavault-backend-test-"));
+  const profile = await mkdtemp(join(tmpdir(), "personavault-chrome-backend-"));
   const databasePath = join(directory, "synthetic.sqlite3");
   let backend;
   let chrome;
@@ -226,14 +227,21 @@ async function main() {
   let backendLogs = "";
 
   try {
+    const cleanEnv = Object.fromEntries(
+      Object.entries(process.env).filter(([key]) => !key.startsWith("PERSONAVAULT_")),
+    );
+    const binary = process.argv.includes("--relocated-release")
+      ? await buildRelocatedRelease(directory, cleanEnv)
+      : null;
+    const port = await reservePort();
     const startTemporaryBackend = () => {
       const child = spawn(
-        process.env.CARGO || "cargo",
-        ["run", "--quiet", "--bin", "personavault"],
+        binary || cleanEnv.CARGO || "cargo",
+        binary ? [] : ["run", "--quiet", "--locked", "--bin", "personavault"],
         {
-          cwd: serverDirectory,
+          cwd: binary ? directory : serverDirectory,
           env: {
-            ...process.env,
+            ...cleanEnv,
             PERSONAVAULT_HOST: "127.0.0.1",
             PERSONAVAULT_PORT: String(port),
             PERSONAVAULT_DATABASE_PATH: databasePath,
@@ -252,6 +260,11 @@ async function main() {
     };
     backend = startTemporaryBackend();
     await waitForBackend(port, backend, () => backendLogs);
+    await checkDashboard(port);
+    if (process.argv.includes("--assets-only")) {
+      console.log("Backend dashboard HTTP checks passed.");
+      return;
+    }
 
     chrome = spawn(
       chromeBinary,
@@ -269,7 +282,7 @@ async function main() {
         `--user-data-dir=${profile}`,
         "about:blank",
       ],
-      { stdio: "ignore" },
+      { env: cleanEnv, stdio: "ignore" },
     );
     const debuggingPort = await waitForDebuggingPort(
       join(profile, "DevToolsActivePort"),
@@ -782,6 +795,7 @@ async function main() {
     await stopProcess(backend);
     backend = startTemporaryBackend();
     await waitForBackend(port, backend, () => backendLogs);
+    await checkDashboard(port);
     await devTools.send("Page.reload", { ignoreCache: true });
     await waitUntilAfterNavigation(
       "typeof globalThis.__personaRestartProbe === 'undefined'",

@@ -1,5 +1,5 @@
 use personavault::{app, config::Config, db, state::AppState};
-use std::{error::Error, net::SocketAddr, path::PathBuf};
+use std::{error::Error, net::SocketAddr};
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
 
@@ -25,13 +25,9 @@ async fn run() -> Result<(), Box<dyn Error>> {
         .await
         .map_err(|_| "The configured server address could not be bound")?;
 
-    let frontend_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .ok_or("Could not locate the project directory")?
-        .join("frontend");
     let state = AppState::new(db, config);
     state.start_vault_key_reaper();
-    let application = app::build_router(state, frontend_dir);
+    let application = app::build_router(state);
 
     tracing::info!("PERSONA Vault is listening on {address}");
     axum::serve(
